@@ -7,7 +7,7 @@ try {
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
   await p.addInitScript(() => {
-    localStorage.setItem('echo-intro', 'seen')
+    localStorage.setItem('echo-intro-port-mercy', 'seen')
     localStorage.setItem('echo-mute', 'yes')
   })
   await p.route('**/main.js*', async (route) => {

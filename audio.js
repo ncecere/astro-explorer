@@ -1,3 +1,4 @@
+import shotUrl from './media/shot.wav?url'
 import { playlist } from './playlist.js'
 // One transport for the score, engine and signal returns.
 export function soundtrack(button) {
@@ -180,7 +181,9 @@ export function soundtrack(button) {
       files.forEach(async (name) => {
         try {
           const type = ['pursuit', 'overload'].includes(name) ? 'mp3' : 'wav'
-          const response = await fetch('./audio/' + name + '.' + type)
+          const response = await fetch(
+            name === 'shot' ? shotUrl : './audio/' + name + '.' + type,
+          )
           samples.set(
             name,
             await ctx.decodeAudioData(await response.arrayBuffer()),

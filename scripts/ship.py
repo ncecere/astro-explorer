@@ -211,4 +211,4 @@ def build_ship():
 
 if __name__=='__main__':
  build_ship()
- bpy.ops.export_scene.gltf(filepath=os.path.join(os.environ.get('ECHOFALL_MODELS',os.path.abspath('public')),'skiff.glb'),export_apply=True)
+ bpy.ops.export_scene.gltf(filepath=os.path.join(os.environ.get('ECHOFALL_MODELS',os.path.abspath('models')),'skiff.glb'),export_apply=True)

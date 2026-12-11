@@ -7,7 +7,7 @@ try {
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
   await p.addInitScript(() => {
-    localStorage.setItem('echo-intro', 'seen')
+    localStorage.setItem('echo-intro-port-mercy', 'seen')
     const start = AudioBufferSourceNode.prototype.start
     window.loops = []
     AudioBufferSourceNode.prototype.start = function (...args) {
@@ -19,7 +19,7 @@ try {
   await p.click('#help')
   await p.click('#musicFiles summary')
   const names = ['L’epopée', 'Flesh', 'Turn It Up', 'Bricks', 'Deviation']
-  const fixtures = ['shot', 'blast', 'swoop', 'boost', 'alarm']
+  const fixtures = ['impact', 'blast', 'swoop', 'boost', 'alarm']
   await p.setInputFiles(
     '#songs',
     await Promise.all(
@@ -33,7 +33,7 @@ try {
   const status = await p.textContent('#songsStatus')
   for (const name of names) assert.ok(status.includes(name))
   await p.click('#resume')
-  await p.waitForFunction(() => loops.includes(0.33))
+  await p.waitForFunction(() => loops.includes(0.48))
   await p.reload()
   await p.waitForFunction(() =>
     document.querySelector('#songsStatus').textContent.includes('Deviation'),

@@ -5,7 +5,7 @@ try {
   const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.addInitScript(() => localStorage.setItem('echo-intro', 'seen'))
+  await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy', 'seen'))
   await p.route('**/main.js*', async (route) => {
     const response = await route.fetch()
     const body = (await response.text()).replace(

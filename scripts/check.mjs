@@ -26,11 +26,10 @@ try {
         ),
       })
     })
-  await p.addInitScript(() => localStorage.setItem('echo-intro', 'seen'))
+  await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy', 'seen'))
   await p.goto(process.env.URL || 'http://127.0.0.1:5173/')
   await p.waitForSelector('#play:enabled')
   await p.screenshot({ path: '/tmp/title6.jpg' })
-  await p.click('#play')
   await p.exposeFunction('logStage', console.log)
   const result = await p.evaluate(
     async ([passive, realtime]) => {
@@ -75,6 +74,9 @@ try {
             rolls++
           }
         }
+      // Start only after the pilot is installed. Accelerated frames can otherwise
+      // advance through the entire countdown during the Playwright round trip.
+      document.getElementById('play').click()
       let nextInput = 0
       for (let i = 0; i < (realtime ? 200000 : 20000); i++) {
         await new Promise(requestAnimationFrame)

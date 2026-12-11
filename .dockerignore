@@ -4,3 +4,6 @@
 !*.html
 !*.css
 !public/
+!models/
+!nginx.conf
+!media/

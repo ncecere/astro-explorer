@@ -29,7 +29,7 @@ def add(at, x, vol=1, pan=0):
 
 
 def fx(at, name, vol, pan=0):
-    rate, s = read("public/audio/" + name + ".wav")
+    rate, s = read(("media/" if name=="shot" else "public/audio/") + name + ".wav")
     assert rate == sr
     add(at, s / 32768, vol, pan)
 

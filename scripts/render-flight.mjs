@@ -27,7 +27,7 @@ try {
     if (name.endsWith('.glb'))
       return r.fulfill({
         body: await readFile(
-          name === 'echofall-cabinet.glb' ? '/tmp/' + name : 'public/' + name,
+          name === 'echofall-cabinet.glb' ? '/tmp/' + name : 'models/' + name,
         ),
         contentType: 'model/gltf-binary',
       })

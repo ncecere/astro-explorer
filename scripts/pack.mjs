@@ -12,7 +12,7 @@ for (const name of [
   'hornet',
   'skiff',
 ]) {
-  const path = (process.env.ECHOFALL_MODELS || 'public') + '/' + name
+  const path = (process.env.ECHOFALL_MODELS || 'models') + '/' + name
   execFileSync('node_modules/.bin/gltfpack', [
     '-i',
     path + '.glb',

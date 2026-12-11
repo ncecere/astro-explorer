@@ -4,7 +4,7 @@ const browser = await chromium.launch({ channel: 'chrome' })
 try {
   for (const cue of ['ROLL NOW', 'PULSE CHARGING']) {
     const p = await browser.newPage()
-    await p.addInitScript(() => localStorage.setItem('echo-intro', 'seen'))
+    await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy', 'seen'))
     await p.route('**/combat.js*', async (route) => {
       const response = await route.fetch()
       const body = (await response.text()).replace(

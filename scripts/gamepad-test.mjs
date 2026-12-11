@@ -9,7 +9,7 @@ try {
     (e) => console.error(e.message) || errors.push(e.message),
   )
   await page.addInitScript(() => {
-    localStorage.setItem('echo-intro', 'seen')
+    localStorage.setItem('echo-intro-port-mercy', 'seen')
     window.device = {
       index: 1,
       connected: true,

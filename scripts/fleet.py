@@ -60,7 +60,7 @@ def export(name):
  bpy.ops.object.select_all(action='SELECT')
  bpy.ops.object.convert(target='MESH')
  bpy.ops.object.join()
- bpy.ops.export_scene.gltf(filepath=os.path.abspath(os.path.join(os.environ.get('ECHOFALL_MODELS','public'),name+'.glb')),export_apply=True,export_texcoords=False)
+ bpy.ops.export_scene.gltf(filepath=os.path.abspath(os.path.join(os.environ.get('ECHOFALL_MODELS','models'),name+'.glb')),export_apply=True,export_texcoords=False)
  bpy.ops.object.delete()
 hull(0,0,[(-4,.22,.3),(-2,1.7,1.12),(.2,2.02,1.56),(2.9,1.3,1.05),(3.5,.63,.6)],black)
 hull(0,.63,[(-3,.2,.11),(-1.2,1.42,.87),(1,1.55,1.17),(3,.46,.28)],tint)

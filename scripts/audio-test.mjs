@@ -27,7 +27,7 @@ try {
       return connect.call(this, dest, ...args)
     }
   })
-  await p.addInitScript(() => localStorage.setItem('echo-intro', 'seen'))
+  await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy', 'seen'))
   await p.goto(process.env.URL || 'http://127.0.0.1:5173/')
   await p.click('#play')
   await p.waitForSelector('body[data-phase=play]', { state: 'attached' })

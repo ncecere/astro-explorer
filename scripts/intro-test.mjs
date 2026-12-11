@@ -5,13 +5,14 @@ try {
   const p = await browser.newPage()
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
+  await p.addInitScript(() => localStorage.setItem('echo-intro', 'seen'))
   await p.goto(process.env.URL || 'http://127.0.0.1:5173')
   await p.waitForSelector('#play:enabled')
   assert.equal(
     await p.evaluate(() =>
       performance
         .getEntriesByType('resource')
-        .some((x) => x.name.includes('launch.mp4')),
+        .some((x) => x.name.includes('.mp4')),
     ),
     false,
   )
@@ -25,6 +26,7 @@ try {
   )
   const video = p.locator('video')
   assert.equal(await video.evaluate((v) => v.muted), false)
+  assert.ok(await video.evaluate((v) => v.currentSrc.includes('port-mercy')))
   await p.keyboard.press('m')
   assert.equal(await video.evaluate((v) => v.muted), true)
   await p.keyboard.press('m')
@@ -44,8 +46,8 @@ try {
   await p.waitForSelector('#title')
   await p.click('#play')
   await p.waitForSelector('#countdown', { timeout: 1400 })
-  await p.route('**/launch.mp4', (route) => route.abort())
-  await p.evaluate(() => localStorage.removeItem('echo-intro'))
+  await p.route('**/*.mp4*', (route) => route.abort())
+  await p.evaluate(() => localStorage.removeItem('echo-intro-port-mercy'))
   await p.reload()
   await p.click('#play')
   await p.waitForSelector('#countdown', { timeout: 4000 })

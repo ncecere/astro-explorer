@@ -14,7 +14,7 @@ def sweep(t,a,b,k):return pitch(b+(a-b)*np.exp(-k*t))
 def hz(n):return 440*2**((n-69)/12)
 def save(name,x):
  x=np.tanh(x);x=(x/(abs(x).max()+1e-8)*30000).astype('<i2')
- if x.ndim==1:write('public/audio/'+name+'.wav',sr,x);return
+ if x.ndim==1:write(('media/' if name=='shot' else 'public/audio/')+name+'.wav',sr,x);return
  enc=lameenc.Encoder();enc.set_bit_rate(192);enc.set_in_sample_rate(sr);enc.set_channels(2);enc.set_quality(2)
  with open('public/audio/'+name+'.mp3','wb') as f:f.write(enc.encode(x.tobytes())+enc.flush())
 t=time(.48)

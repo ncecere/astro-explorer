@@ -1,7 +1,8 @@
+import { version } from './package.json'
 import { controller } from './gamepad.js'
 import { exhaust } from './effects.js'
 import { finishFleet } from './hull.js'
-import { opening } from './intro.js'
+import { opening, filmKey } from './intro.js'
 import {
   day,
   dailyRegion,
@@ -49,21 +50,17 @@ const craft = new T.Group(),
 scene.add(pilot)
 pilot.add(craft)
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+// Let Vite fingerprint every hull. Title and flight share the same loaded Skiff.
+const modelURLs = import.meta.glob('./models/*.glb', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
 const fleet = Object.fromEntries(
   await Promise.all(
-    [
-      'shrike',
-      'dart',
-      'hornet',
-      'wraith',
-      'iris',
-      'fin0',
-      'fin1',
-      'fin2',
-      'skiff',
-    ].map(async (name) => [
-      name,
-      (await loader.loadAsync('./' + name + '.glb')).scene,
+    Object.entries(modelURLs).map(async ([path, url]) => [
+      path.split('/').pop().slice(0, -4),
+      (await loader.loadAsync(url)).scene,
     ]),
   ),
 )
@@ -109,6 +106,7 @@ const specks = new T.Points(
   }),
 )
 scene.add(specks)
+$('buildVersion').textContent = 'v' + version
 const dialog = document.querySelector('dialog'),
   keys = new Set()
 $('invert').checked = localStorage.getItem('echo-invert') === 'true'
@@ -343,7 +341,7 @@ function intro(rewatch) {
 $('replay').onclick = () => intro(true)
 $('play').onclick = () => {
   daily = false
-  if (!$('steady').checked && !localStorage.getItem('echo-intro')) intro(false)
+  if (!$('steady').checked && !localStorage.getItem(filmKey)) intro(false)
   else launch()
 }
 $('daily').onclick = () => {
