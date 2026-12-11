@@ -12,7 +12,12 @@ try {
     await p.evaluate(() =>
       performance
         .getEntriesByType('resource')
-        .some((x) => x.name.includes('.mp4')),
+        // Vite dev serves a small JS module for ?import&url before playback.
+        .some(
+          (x) =>
+            x.name.includes('.mp4') &&
+            !new URL(x.name).searchParams.has('import'),
+        ),
     ),
     false,
   )
@@ -46,7 +51,11 @@ try {
   await p.waitForSelector('#title')
   await p.click('#play')
   await p.waitForSelector('#countdown', { timeout: 1400 })
-  await p.route('**/*.mp4*', (route) => route.abort())
+  await p.route('**/*.mp4*', (route) =>
+    new URL(route.request().url()).searchParams.has('import')
+      ? route.continue()
+      : route.abort(),
+  )
   await p.evaluate(() => localStorage.removeItem('echo-intro-port-mercy'))
   await p.reload()
   await p.click('#play')
