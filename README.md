@@ -4,6 +4,10 @@ A single-player, third-person arcade flight game for desktop browsers with WebGL
 
 ![Echofall start screen](assets/title.jpg)
 
+[View the opening battle in The Veil](assets/veil.jpg) · [Inspect the ship models](assets/fleet.jpg)
+
+The model sheet shows the Skiff, Shrike and Dart across the top. Below them are the Wraith, Hornet and the core shared by the Bastion and regional bosses. The game adds fins, lights and rotating assemblies during combat.
+
 ## Run on a home lab
 
 With Docker and Compose installed, build and serve the game from a checkout.
@@ -21,15 +25,15 @@ Open **http://localhost:8080** on the host or use its network address from anoth
 Download the [release](https://github.com/ncecere/astro-explorer/releases/latest) for Linux AMD64 and ARM64. The same Docker archive contains both architectures. On a recent Docker installation, run the following from the download directory.
 
 ```sh
-docker load -i Echofall-1.2.0.tar
-docker run -d --name echofall --restart unless-stopped -p 8080:8080 echofall:1.2.0
+docker load -i Echofall-1.3.0.tar
+docker run -d --name echofall --restart unless-stopped -p 8080:8080 echofall:1.3.0
 ```
 
 Choose one of these deployment methods. The container serves static files on port 8080 using unprivileged Nginx. It needs no accounts, database, API keys or persistent volumes. To share outside your network, route a dedicated HTTPS hostname through your existing reverse proxy to the container's port 8080. Host the game at the root of that hostname. Friends play independent runs and can compare their best scores with a shared link. Scores and preferences are saved per browser and site address.
 
 ## Play
 
-Press Enter to start. The first campaign opens with a 43-second Blender film. Skip with Esc, Enter, Space or a click. Replay it from the title menu with ▶. Reduced motion skips automatic playback. The question-mark button opens the controls and volume slider. The master volume starts at 32% and the music crossfades between pursuit and boss encounters.
+Press Enter to start. The first campaign opens with a 43-second film. Skip with Esc, Enter, Space or a click. Replay it from the title menu with ▶. Reduced motion skips automatic playback. The question-mark button opens the controls and volume slider. The master volume starts at 32% and the music crossfades between pursuit and boss encounters.
 
 | Control | Action |
 | --- | --- |
@@ -40,6 +44,22 @@ Press Enter to start. The first campaign opens with a 43-second Blender film. Sk
 | Q / E | Roll left / right. Wait for Roll Ready before rolling again. |
 | 1 / 2 / 3 | Choose an upgrade |
 | Esc / M | Pause / mute |
+
+The included score plays by default. In Flight controls, expand **Local soundtrack** to select your own licensed audio files by title. The title screen uses L’epopée by Gérald Olivieri. The regions rotate through Flesh, Turn It Up and Bricks by Soundroll, then Deviation by Evgeny Bardyuzha. Bosses and the opening film keep the original score. Missing files fall back to the included music. Tracks stay in this browser’s site storage and can be removed with **Restore original score**. No Uppbeat recordings are included in the release.
+
+Connect a standard gamepad and press a button with the game in focus. Use localhost or HTTPS for controller access. Some browsers require a click or key press to enable sound. The active controller disconnecting pauses flight.
+
+| Xbox / PlayStation | Action |
+| --- | --- |
+| Left stick | Fly, with the same pitch inversion setting as the keyboard |
+| RT / R2 | Fire |
+| LT / L2 | Track |
+| LB and RB / L1 and R1 | Roll |
+| A / Cross | Boost, confirm selection, skip film or countdown |
+| B / Circle | Brake, go back or skip film |
+| Y / Triangle | Mute during play |
+| Menu / Options | Pause or resume |
+| D-pad or left stick | Navigate menus and upgrades. Use left and right to change volume or graphics. |
 
 Line up a target within 5° after 0.55 seconds without tracking. Gold brackets indicate a precise shot that deals 35% more damage and earns 50% more elimination points. Roll just before a projectile hits for 350 points. The daily challenge uses manual aiming, a shared UTC date, one region, a special rule and a separate best score.
 
@@ -57,16 +77,12 @@ With Google Chrome installed and the dev server running on port 5173, run `npm t
 
 Rendered models and music are included. To rebuild the models, run Blender in separate background instances with `blender -b -P scripts/ship.py` and `blender -b -P scripts/fleet.py` from the project root. Both scripts reset the scene. After regenerating both sets of raw models, run `node scripts/pack.mjs` once to compress them.
 
-The 43-second opening film is an original Blender animation with an embedded stereo score and subtitles. Regeneration requires Blender 5.3, FFmpeg with libx264 and libass, Python with NumPy and SciPy, and a few GB of temporary space. Run from the project root.
+The opening film uses a custom Blender cabinet, animated CRT graphics and the same compressed fleet, station and materials as the game. The offline renderer uses Chrome with Playwright, writes 1920×1080 frames to temporary folders, then FFmpeg assembles the film with the stereo score and subtitles. Install Blender 5.3, Chrome, FFmpeg with libx264 and libass, and Python with NumPy and SciPy. Run from the project root after rebuilding the models.
 
 ```sh
-mkdir -p /tmp/echofall-models
-ECHOFALL_MODELS=/tmp/echofall-models blender -b --factory-startup -P scripts/fleet.py
-blender -b --factory-startup -P scripts/midnight.py -a
-blender -b --factory-startup -P scripts/arcade.py -o /tmp/echofall-cabinet2/f -a
-blender -b --factory-startup -P scripts/distress.py -a
-blender -b --factory-startup -P scripts/intro.py -o /tmp/echofall-launch/f -a
-blender -b --factory-startup -P scripts/sortie.py -a
+blender -b --factory-startup --python-exit-code 1 -P scripts/cabinet.py
+node scripts/render-flight.mjs --arcade
+node scripts/render-flight.mjs
 python3 scripts/overture.py
 sh scripts/encode-intro.sh
 ```

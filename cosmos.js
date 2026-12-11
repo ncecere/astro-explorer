@@ -1,3 +1,4 @@
+import { lens } from './singularity.js'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 export const V = T.Vector3
@@ -86,12 +87,16 @@ export function cosmos(renderer, scene) {
  float a=fb(p*1.7);
  float b=fb(p*4.+a*3.);
  float dust=fb(p*13.+b*3.);
- float band=exp(-3.8*abs(d.y-.32*d.x-.07+.55*(a-.5)));
+ float fine=fb(p*55.+dust*2.);
+ float band=exp(-4.7*abs(d.y-.69*d.x+.19+.51*(a-.5)));
+ float filaments=smoothstep(.24,.76,dust+.28*(fine-.52));
  float cloud=band*pow(max(0., b+.35*dust-.32),2.)*3.;
- vec3 c=vec3(.002,.004,.016)+vec3(.009,.013,.033)*a;
- c+=mix(vec3(.022,.18,.38),vec3(.27,.052,.42),smoothstep(.22,.72,a+.18*d.x))*cloud;
- c+=vec3(.35,.22,.38)*pow(cloud,3.)*.43;
- c*=1.-.83*smoothstep(.46,.78,dust)*band;
+ vec3 c=vec3(.001,.002,.005)+vec3(.002,.005,.01)*a;
+ vec3 tint=mix(vec3(.023,.071,.146),vec3(.28,.37,.47),smoothstep(.35,.76,a+.2*d.x));
+ c+=tint*cloud*(.45+fine*.9);
+ c+=vec3(.19,.105,.072)*pow(cloud,2.6)*.5;
+ c*=1.-.95*filaments*smoothstep(.22,.68,band);
+ c+=vec3(.045,.092,.123)*band*pow(fine,3.)*.54;
  gl_FragColor=vec4(c,1.);
  }`,
     }),
@@ -105,11 +110,20 @@ export function cosmos(renderer, scene) {
   scene.environmentIntensity = 0.72
   const backdrop = new T.Group()
   scene.add(backdrop)
+  const well = new T.Vector4()
   for (let j = 0; j < 3; j++) {
     const pts = [],
       cols = []
     for (let i = 0; i < [23000, 4200, 450][j]; i++) {
       const d = new V().randomDirection().multiplyScalar(8000)
+      if (
+        d.z < 0 &&
+        d.x / d.z > -0.67 &&
+        d.x / d.z < 0.76 &&
+        Math.abs(d.y / d.z) < 0.4 &&
+        i % 3
+      )
+        continue
       pts.push(...d.toArray())
       cols.push(
         ...new T.Color([0xc7eaff, 0xffdfca, 0xaaaaff, 0xffffff][i % 4])
@@ -134,6 +148,19 @@ export function cosmos(renderer, scene) {
         }),
       ),
     )
+    backdrop.children[j].material.onBeforeCompile = (shader) => {
+      shader.uniforms.well = { value: well }
+      shader.vertexShader =
+        'uniform vec4 well;\n' +
+        shader.vertexShader.replace(
+          '#include <project_vertex>',
+          `
+        #include <project_vertex>
+        if(well.z>0. && dot(normalize(position),normalize(vec3(well.xy,-1.)))>inversesqrt(1.+well.z*well.z*1.55))
+          gl_Position=vec4(2.,2.,2.,1.);
+      `,
+        )
+    }
   }
   const planets = []
   function planet(x, y, z, r, gas) {
@@ -210,8 +237,44 @@ export function cosmos(renderer, scene) {
   }
   planet(-3400, -840, -4100, 2540, false)
   planet(2450, 1070, -4800, 540, true)
-  glow(backdrop, 0xffa364, 1600, 1530, 480, -5200)
-  glow(backdrop, 0xffebbf, 380, 1530, 480, -5200)
+  glow(backdrop, 0xffa364, 1600, 1530, 480, 5200)
+  glow(backdrop, 0xffebbf, 380, 1530, 480, 5200)
+  // Local-space erosion stays locked to each rotating asteroid. Fade
+  // microrelief as the pixel footprint grows to avoid sparkling in flight.
+  const basalt = new T.ShaderMaterial({
+    vertexColors: true,
+    uniforms: { tex: { value: noiseMap } },
+    vertexShader: `varying vec3 v,eyeVec,N;varying float ao;
+    void main(){
+     mat4 m=modelMatrix*instanceMatrix;
+     vec4 world=m*vec4(position,1.);
+     v=position+fract(instanceMatrix[3].xyz*.137)*19.;
+     N=mat3(m)*normal;ao=color.r;
+     eyeVec=cameraPosition-world.xyz;
+     gl_Position=projectionMatrix*viewMatrix*world;
+    }`,
+    fragmentShader:
+      common +
+      `
+    varying vec3 N;varying float ao;
+    void main(){
+      vec3 a=dFdx(v), b=dFdy(v);
+      float detail=1.-smoothstep(.03,.24,max(length(a),length(b)));
+      float vein=abs(fb(v*4.)-.47);
+      float grit=n(v*42.)-.5;
+      float height=vein+.08*grit*detail;
+      vec3 normal=normalize(N),x=-dFdx(eyeVec),y=-dFdy(eyeVec);
+      vec3 slope=normalize(x)*dFdx(height)+normalize(y)*dFdy(height);
+      normal=normalize(normal-slope*(2.5+5.*detail));
+      float key=max(0.,dot(normal,normalize(vec3(-1.,.63,-.34))));
+      float fill=max(0.,dot(normal,normalize(vec3(.8,.55,.15))));
+      vec3 c=vec3(.012,.016,.026)+vec3(.53,.314,.169)*key+vec3(.057,.091,.142)*fill;
+      c*=ao*(.57+vein*3.5+grit*detail*.52);
+      gl_FragColor=vec4(c,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  })
   const rocks = []
   for (let k = 0; k < 5; k++) {
     const raw = new T.IcosahedronGeometry(1, 4)
@@ -237,15 +300,7 @@ export function cosmos(renderer, scene) {
       colors.push(shade, shade * 0.92, shade * 0.94)
     }
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    const batch = new T.InstancedMesh(
-      geo,
-      new T.MeshStandardMaterial({
-        color: 0x514d5b,
-        roughness: 0.91,
-        vertexColors: true,
-      }),
-      96,
-    )
+    const batch = new T.InstancedMesh(geo, basalt, 96)
     const o = new T.Object3D()
     for (let i = 0; i < batch.count; i++) {
       const x = random() * 2200 - 1100,
@@ -296,21 +351,34 @@ export function cosmos(renderer, scene) {
   }
   const star = glow(backdrop, 0xff7033, 6300, 800, 700, -5500)
   const disk = glow(backdrop, 0xffdec1, 2200, 800, 700, -5500)
+
+  const clock = { value: 0 }
+  backdrop.userData.animate = (t, title, aspect) => {
+    clock.value = t
+    if (title) well.set(aspect < 1.14 ? -0.22 : 0.129, -0.121, 0.134, 0.235)
+    else if (warp.material.uniforms.zone.value === 0)
+      well.set(-0.48, 0.095, 0.162, 0.225)
+    else if (warp.material.uniforms.zone.value === 4)
+      well.set(0.34, 0.12, 0.215, -0.28)
+    else well.z = 0
+  }
   const warp = mesh(
     scene,
     new T.BoxGeometry(1, 1, 1),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { env: { value: target.texture }, zone: { value: 0 } },
+      uniforms: {
+        env: { value: target.texture },
+        zone: { value: 0 },
+        grain: { value: noiseMap },
+        well: { value: well },
+        seconds: clock,
+      },
       vertexShader: `varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*viewMatrix*vec4(d,0.)).xyww;}`,
       fragmentShader: `uniform samplerCube env;uniform int zone;varying vec3 d;
-   void main(){vec3 c=textureCube(env,d).rgb;
-    if(zone==1)c=vec3(c.b*1.35,c.r*.62,c.g*.41);
-    if(zone==2)c=vec3(c.g*.28,c.b*.92,c.b*.89);
-    if(zone==3)c=vec3(c.r*.45,c.b*.98,c.g*.92);
-    if(zone==4)c=vec3(c.b*.56,c.r*.18,c.b*.89);
-    if(zone==5)c=vec3(c.b*1.4,c.b*.77,c.r*.48);
+   ${lens}
+   void main(){vec3 c=horizon(normalize(d));
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
    }`,
@@ -322,8 +390,8 @@ export function cosmos(renderer, scene) {
   backdrop.userData.region = (n) => {
     warp.material.uniforms.zone.value = n
     star.visible = disk.visible = n === 1 || n === 5
-    planets[0].visible = [0, 2, 3].includes(n)
-    planets[1].visible = [0, 1, 5].includes(n)
+    planets[0].visible = [2, 3].includes(n)
+    planets[1].visible = [1, 5].includes(n)
     planets[0].position.set(
       ...(n === 2 ? [2430, 1430, -4100] : [-3400, -840, -4100]),
     )

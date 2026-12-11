@@ -1,6 +1,6 @@
 import { dailyRule, seededRandom, recordKey } from './challenge.js'
 import { regions, classes, upgrades, maps } from './campaign.js'
-import { particles } from './effects.js'
+import { particles, fireball, laserPulse, laserMaterial } from './effects.js'
 import * as T from 'three'
 import { V, mesh, glow } from './cosmos.js'
 const $ = (id) => document.getElementById(id)
@@ -23,7 +23,7 @@ const pickupShapes = [
 ]
 const flashBall = new T.SphereGeometry(1, 12, 8)
 const marker = new T.MeshBasicMaterial({ color: 0xfff6c3 })
-function vessel(zone, boss, fleet, kind) {
+export function vessel(zone, boss, fleet, kind) {
   const group = new T.Group(),
     color = boss ? regions[zone][3] : classes[kind][1]
   const lit = new T.MeshBasicMaterial({
@@ -40,23 +40,25 @@ function vessel(zone, boss, fleet, kind) {
     })
     return model
   }
-  const body = panel(boss ? 'iris' : kind === 2 ? 'iris' : 'shrike')
+  const body = panel(
+    boss ? 'iris' : ['shrike', 'dart', 'iris', 'wraith', 'hornet'][kind],
+  )
   group.add(body)
   if (!boss) {
-    if (kind === 1) body.scale.set(0.68, 1.25, 1.48)
-    if (kind === 2 || kind === 4) {
+    if (kind === 1) body.scale.set(0.94, 1, 1.06)
+    if (kind === 2) {
       for (const sign of [-1, 1]) {
-        const blade = panel('fin' + (kind === 2 ? 0 : 2))
+        const blade = panel('fin0')
         body.add(blade)
-        blade.scale.setScalar(kind === 2 ? 0.77 : 0.55)
-        blade.rotation.z = sign * (kind === 2 ? 1.47 : 0.65)
+        blade.scale.setScalar(0.77)
+        blade.rotation.z = sign * 1.47
       }
     }
     if (kind === 3) {
       body.rotation.z = Math.PI / 2
       mesh(body, loop, lit).scale.setScalar(5)
     }
-    if (kind === 4) body.scale.set(0.74, 0.76, 0.93)
+    if (kind === 4) body.scale.setScalar(0.92)
   }
   glow(group, color, boss ? 10 : 6, 0, 0, 4.7, 0.82)
   if (!boss) {
@@ -165,7 +167,11 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
   function placeMap() {
     station = arenas[zone]
     for (const map of arenas) map.visible = map === station
-    station.position.set(zone === 4 ? 125 : 0, 0, -500)
+    station.position.set(
+      zone === 0 ? 149 : zone === 4 ? -165 : 0,
+      zone === 0 ? 33 : 0,
+      zone === 0 || zone === 4 ? -544 : -500,
+    )
   }
   let rapid = 0,
     cloak = 0,
@@ -269,7 +275,20 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
   const enemies = [],
     bolts = [],
     bursts = [],
-    pool = []
+    pool = [],
+    pulses = []
+  const blue = laserMaterial(false),
+    gold = laserMaterial(true)
+  const ports = [-1, 1].map((side) => {
+    const flash = glow(craft, 0x12caff, 1.9, side * 2.92, -0.122, -0.76, 0)
+    flash.visible = false
+    return flash
+  })
+  function recycle(b) {
+    root.remove(b.o)
+    const store = b.ally ? pulses : pool
+    store.push(b.o)
+  }
   let zone = 0,
     wave = 0,
     hp = 100,
@@ -409,10 +428,9 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
     }
   }
   function clear() {
-    for (const b of bolts) {
-      root.remove(b.o)
-      pool.push(b.o)
-    }
+    for (const b of bolts) recycle(b)
+    for (const port of ports) port.visible = false
+    api.flash = 0
     for (const b of bursts) {
       root.remove(b.o)
       b.o.traverse((o) => o.material.dispose())
@@ -539,10 +557,10 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
   })
   function burst(pos, scale) {
     sparks.pop(pos, scale > 20 ? 270 : 90)
-    const o = mesh(root, flashBall, fxMat.clone())
+    const o = mesh(root, flashBall, fireball())
     o.position.copy(pos)
     const shock = mesh(o, loop, fxMat.clone())
-    shock.scale.setScalar(1.45)
+    shock.scale.set(1.55, 1.55, 0.34)
     shock.lookAt(pilot.position)
     glow(o, 0xff7932, 5, 0, 0, 0)
     bursts.push({ o, life: 1, scale })
@@ -556,19 +574,31 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
     )
   }
   function bolt(pos, v, ally, lock = null) {
-    let o = pool.pop()
-    if (!o) {
-      o = mesh(root, flashBall, marker)
-      glow(o, 0xffffff, 5, 0, 0, 0)
-    } else root.add(o)
-    o.children[0].material.color.set(ally ? 0x47dfff : 0xff156c)
+    let o
+    if (ally) {
+      o = pulses.pop()
+      if (o) root.add(o)
+      else o = laserPulse(root, blue)
+      o.material = rapid ? gold : blue
+    } else {
+      o = pool.pop()
+      if (o) root.add(o)
+      else {
+        o = mesh(root, flashBall, marker)
+        glow(o, 0xff156c, 5, 0, 0, 0)
+      }
+    }
     o.position.copy(pos)
-    o.scale.set(ally ? 0.32 : 1.05, ally ? 0.32 : 1.05, ally ? 4.6 : 2.75)
     o.lookAt(tmp.copy(pos).add(v))
     if (ally) api.stats.shots++
     bolts.push({ o, v: v.clone(), ally, lock, life: ally ? 1.45 : 5 })
   }
   api.update = (dt, key, travel) => {
+    api.flash = (api.flash || 0) * Math.exp(-dt * 38)
+    for (const port of ports) {
+      port.material.opacity *= Math.exp(-dt * 39)
+      if (port.material.opacity < 0.025) port.visible = false
+    }
     flare.intensity *= Math.exp(-dt * 7)
     api.shake = (api.shake || 0) * Math.exp(-dt * 8)
     if (over || api.waiting) return
@@ -587,10 +617,12 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
         'ShiftLeft',
         'ShiftRight',
         'Mouse',
+        'PadStick',
       )
     )
       active = api.started = true
-    station.rotation.z += dt * [0.036, 0.025, 0, 0.11, 0.018, -0.045][zone]
+    if (station.userData.rotor) station.userData.rotor.rotation.z += dt * 0.062
+    else station.rotation.z += dt * [0.036, 0.025, 0, 0.11, 0.018, -0.045][zone]
     if (!active) return
     api.stats.elapsed += dt
     rollWait = Math.max(0, rollWait - dt)
@@ -635,7 +667,9 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
             ? zone === 2
               ? 'DIVE INCOMING'
               : 'PULSE CHARGING'
-            : 'ROLL NOW   ·   Q / E'
+            : document.body.classList.contains('gamepad')
+              ? 'ROLL NOW   ·   LB / RB'
+              : 'ROLL NOW   ·   Q / E'
         pulse.visible = true
         pulse.position.lerpVectors(
           leader.group.position,
@@ -844,31 +878,28 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
       assistMemory === 0 && alignment > Math.cos((5 * Math.PI) / 180)
     if (enemies.length && cool <= 0 && key('Space', 'Mouse')) {
       const lock = api.locked ? api.focus : null
-      const src = new V(combo++ % 2 ? 1.1 : -1.1, 0, -2)
-        .applyQuaternion(pilot.quaternion)
-        .add(pos)
-      bolt(src, aim.copy(forward).multiplyScalar(385), true, lock)
-      if (split)
-        bolt(
-          src
-            .clone()
-            .addScaledVector(
-              new V(1, 0, 0).applyQuaternion(pilot.quaternion),
-              combo % 2 ? -2.2 : 2.2,
-            ),
-          aim,
-          true,
-          lock,
-        )
+      const first = combo++ % 2
+      const steady = $('steady').checked
+      api.flash = steady ? 0 : 1
+      for (let n = 0; n < (split ? 2 : 1); n++) {
+        const port = ports[first ^ n]
+        port.visible = !steady
+        port.material.opacity = 0.94
+        port.material.color.set(rapid ? 0xffae25 : 0x32dcff)
+        const src = port.getWorldPosition(new V())
+        bolt(src, aim.copy(forward).multiplyScalar(385), true, lock)
+      }
+      const interval = (rapid ? 0.065 : 0.13) / (1 + 0.15 * build[2])
+      // Keep average energy stable as the firing cadence increases.
       audio.effect(
         'shot',
-        rapid ? 0.115 : 0.17,
-        0.88 + Math.random() * 0.25,
-        combo % 2 ? 0.26 : -0.26,
+        0.235 * Math.sqrt(interval / 0.13),
+        (rapid ? 1.11 : split ? 0.89 : 1) + Math.random() * 0.075 - 0.0375,
+        split ? 0 : first ? 0.27 : -0.27,
       )
       for (let n = 1; n <= (split ? 2 : 1); n++)
         bolts.at(-n).manual = api.precise
-      cool = (rapid ? 0.065 : 0.13) / (1 + 0.15 * build[2])
+      cool = interval
     }
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i],
@@ -881,6 +912,7 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
             .lerp(desired.multiplyScalar(385), 1 - Math.exp(-16 * dt))
             .setLength(385)
       }
+      if (b.ally) b.o.lookAt(tmp.copy(p).add(b.v))
       if (!b.ally && b.life > 0) {
         const eta = tmp.subVectors(pos, p).dot(b.v) / b.v.lengthSq()
         if (
@@ -1000,8 +1032,7 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
       }
       p.addScaledVector(b.v, b.ally ? dt : enemyDt)
       if (b.life <= 0) {
-        root.remove(b.o)
-        pool.push(b.o)
+        recycle(b)
         bolts.splice(i, 1)
       }
     }
@@ -1016,8 +1047,8 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
       const b = bursts[i]
       b.life -= dt * 1.7
       b.o.scale.setScalar((1 - b.life) * b.scale)
-      b.o.material.opacity = Math.max(0, b.life ** 3)
-      b.o.children[0].material.opacity = Math.max(0, b.life)
+      b.o.material.uniforms.age.value = 1 - b.life
+      b.o.children[0].material.opacity = Math.max(0, b.life) ** 2 * 0.68
       b.o.children[1].material.opacity = Math.max(0, b.life * 0.7)
       if (b.life <= 0) {
         root.remove(b.o)

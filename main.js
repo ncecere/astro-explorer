@@ -1,3 +1,6 @@
+import { controller } from './gamepad.js'
+import { exhaust } from './effects.js'
+import { finishFleet } from './hull.js'
 import { opening } from './intro.js'
 import {
   day,
@@ -33,11 +36,14 @@ function resize() {
 resize()
 addEventListener('resize', resize)
 const sky = cosmos(renderer, scene)
-const sun = new T.DirectionalLight(0xffe2bd, 3.8)
-sun.position.set(5, 4, -3)
-const fill = new T.DirectionalLight(0x8acfff, 2)
-fill.position.set(-4, 2, 4)
-scene.add(sun, fill, new T.HemisphereLight(0xabbfff, 0x655377, 1.25))
+const sun = new T.DirectionalLight(0xffd8a0, 5.15)
+sun.position.set(-5, 3.4, -3)
+const fill = new T.DirectionalLight(0x9bcdff, 1.55)
+fill.position.set(4, 1, 4)
+scene.add(sun, fill, new T.HemisphereLight(0xb5caff, 0x554458, 0.69))
+const rimLight = new T.DirectionalLight(0xffb85f, 2.65)
+rimLight.position.set(-0.8, 0.15, -1)
+scene.add(rimLight)
 const craft = new T.Group(),
   pilot = new T.Group()
 scene.add(pilot)
@@ -45,12 +51,23 @@ pilot.add(craft)
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const fleet = Object.fromEntries(
   await Promise.all(
-    ['shrike', 'iris', 'fin0', 'fin1', 'fin2', 'skiff'].map(async (name) => [
+    [
+      'shrike',
+      'dart',
+      'hornet',
+      'wraith',
+      'iris',
+      'fin0',
+      'fin1',
+      'fin2',
+      'skiff',
+    ].map(async (name) => [
       name,
       (await loader.loadAsync('./' + name + '.glb')).scene,
     ]),
   ),
 )
+finishFleet(fleet)
 const ship = fleet.skiff
 const { composer, update: lightFrame } = lighting(
   renderer,
@@ -66,17 +83,11 @@ ship.traverse((o) => {
 })
 craft.add(ship)
 const jets = [-1, 1].map((s) => {
-  const g = glow(craft, 0x39bbff, 2.6, s * 1.04, 0.04, 2.04)
+  const g = glow(craft, 0x39bbff, 1.65, s * 1.04, 0.04, 2.04, 0.58)
   const flame = mesh(
     craft,
-    new T.ConeGeometry(0.21, 1, 16),
-    new T.MeshBasicMaterial({
-      color: 0x73ecff,
-      transparent: true,
-      opacity: 0.75,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-    }),
+    new T.CylinderGeometry(0.012, 0.215, 1, 32, 8, true),
+    exhaust(),
     s * 1.04,
     0.04,
     2,
@@ -203,7 +214,10 @@ function countdown() {
       '   /   ' +
       (combat.boss ? regions[sector][1] : 'Wave ' + (combat.wave + 1)))
   $('seconds').textContent = '3'
-  $('tip').textContent =
+  refreshTip()
+}
+function refreshTip() {
+  const tip =
     daily && !combat.boss
       ? rules[dailyRule] +
         ' · Manual aim · ' +
@@ -219,6 +233,15 @@ function countdown() {
             'Time a roll through the shock ring to recover 16 shield.',
             'Eliminate enemies within four seconds to chain points.',
           ][(sector * 2 + combat.wave) % 6]
+  $('tip').textContent = document.body.classList.contains('gamepad')
+    ? tip
+        .replace('W / ↑', 'Stick up')
+        .replace('S / ↓', 'Stick down')
+        .replace('Space', 'RT')
+        .replace('Q / E', 'LB / RB')
+        .replace(/\bR\b/g, 'LT')
+        .replace('Hold C', 'Hold B')
+    : tip
 }
 function launch(retry = false) {
   resetFlight()
@@ -258,7 +281,7 @@ combat.onClear = (z, w, points, build) => {
     build
       .map((lv, i) => (lv ? upgrades[i][0] + ' ' + lv : ''))
       .filter(Boolean)
-      .join('   ·   ') || 'Stock ship  ·  Pick with 1, 2 or 3'
+      .join('   ·   ') || 'Stock ship  ·  Choose a module'
   $('choices').replaceChildren()
   choices.forEach((id, i) => {
     const b = document.createElement('button')
@@ -416,7 +439,18 @@ addEventListener('blur', suspend)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) suspend()
 })
-const key = (...codes) => Number(codes.some((c) => keys.has(c)))
+const pad = controller({
+  dialog,
+  phase: () => phase,
+  pause: menu,
+  suspend,
+  launch: () => (clock = 3),
+  roll: (s) => combat.spin(s),
+  audio,
+  refreshTip,
+})
+const key = (...codes) =>
+  Number(codes.some((c) => keys.has(c) || pad.held.has(c)))
 function interlude(dt) {
   clock += dt
   const menu = phase === 'title'
@@ -454,7 +488,8 @@ function interlude(dt) {
   sky.position.copy(camera.position)
   lightFrame(strength, dt, false, t)
   for (const { g, flame } of jets) {
-    g.scale.setScalar(2.4 + strength * 2)
+    flame.material.uniforms.time.value = t
+    g.scale.setScalar(1.5 + strength * 1.6)
     flame.scale.y = 0.45 + strength * 5
     flame.position.z = 1.95 + flame.scale.y / 2
   }
@@ -463,6 +498,7 @@ function interlude(dt) {
     sector,
     !menu && phase !== 'end',
     combat.boss && ['countdown', 'play'].includes(phase),
+    phase,
   )
   if (phase === 'enter' && clock > 1.25) screenMode('upgrade')
   if (phase === 'exit' && clock > 1.65) {
@@ -530,7 +566,8 @@ function fly(dt) {
   let lift = drag?.lift ?? key('ArrowUp') - key('ArrowDown')
   {
     target = combat.focus
-    lift += key('KeyW') - key('KeyS')
+    turn = T.MathUtils.clamp(turn + pad.turn, -1, 1)
+    lift += key('KeyW') - key('KeyS') + pad.lift
     lift = T.MathUtils.clamp(lift, -1, 1) * ($('invert').checked ? -1 : 1)
   }
   const held = !daily && key('KeyR')
@@ -641,12 +678,13 @@ function fly(dt) {
   dust.attributes.position.needsUpdate = true
   specks.position.copy(pilot.position)
   const power = Math.abs(speed) / 173
-  audio.update(power, sector, combat.started, combat.boss)
-  lightFrame(power, dt, key('Space', 'Mouse'), t)
+  audio.update(power, sector, combat.started, combat.boss, phase)
+  lightFrame(power, dt, combat.flash || 0, t)
   camera.fov = 62 + power ** 3 * 10
   camera.updateProjectionMatrix()
   for (const { g, flame } of jets) {
-    g.scale.setScalar(2.45 + power * 2.3 + 0.1 * Math.sin(t * 36))
+    flame.material.uniforms.time.value = t
+    g.scale.setScalar(1.4 + power * 1.55 + 0.1 * Math.sin(t * 36))
     flame.scale.y = 0.38 + power * 3.4
     flame.position.z = 1.95 + flame.scale.y * 0.5
   }
@@ -673,9 +711,11 @@ let last = performance.now()
 renderer.setAnimationLoop((now) => {
   const dt = Math.max(0.001, Math.min(0.066, (now - last) / 1000))
   last = now
+  pad.poll(now)
   if (phase === 'intro') return
   if ((dialog.open && t > 0) || document.hidden) return
   fly(dt)
   sky.userData.cull(camera)
+  sky.userData.animate(t, phase === 'title', camera.aspect)
   composer.render()
 })

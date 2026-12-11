@@ -1,5 +1,7 @@
+import { playlist } from './playlist.js'
 // One transport for the score, engine and signal returns.
 export function soundtrack(button) {
+  const local = playlist()
   let ctx,
     mix,
     drive,
@@ -122,8 +124,32 @@ export function soundtrack(button) {
     src.connect(amp).connect(stereo).connect(mix)
     src.start()
   }
+  // Keep only one decoded local track, even during a long campaign.
+  let selected = '',
+    decoded = null
+  function localCue(track) {
+    if (!ctx || !track) return ''
+    if (selected !== track.id) {
+      selected = track.id
+      decoded = null
+      track.file
+        .arrayBuffer()
+        .then((data) => ctx.decodeAudioData(data))
+        .then((buffer) => {
+          if (selected === track.id) decoded = buffer
+        })
+        .catch(() => {
+          if (selected === track.id)
+            document.getElementById('songsStatus').textContent =
+              'Unable to play ' + track.file.name + ' · Using original score'
+        })
+    }
+    return decoded ? selected : ''
+  }
   function cue(name) {
-    if (name === current || !ctx || (name && !samples.has(name))) return
+    if (name === current || !ctx) return
+    const buffer = name === selected ? decoded : samples.get(name)
+    if (name && !buffer) return
     if (music) {
       music.gain.gain.cancelScheduledValues(ctx.currentTime)
       music.gain.gain.setValueAtTime(music.gain.gain.value, ctx.currentTime)
@@ -135,12 +161,15 @@ export function soundtrack(button) {
     if (!name) return
     const src = ctx.createBufferSource(),
       gain = ctx.createGain()
-    src.buffer = samples.get(name)
+    src.buffer = buffer
     src.loop = true
     src.connect(gain).connect(mix)
     gain.gain.value = 0
     gain.gain.setValueAtTime(0, ctx.currentTime)
-    gain.gain.linearRampToValueAtTime(0.58, ctx.currentTime + 2.5)
+    gain.gain.linearRampToValueAtTime(
+      name === selected ? 0.38 : 0.58,
+      ctx.currentTime + 2.5,
+    )
     src.start()
     music = { gain, src }
   }
@@ -208,6 +237,7 @@ export function soundtrack(button) {
     if (e.code !== 'KeyM') start()
   })
   return {
+    start,
     note,
     toggle,
     pause(on) {
@@ -220,11 +250,23 @@ export function soundtrack(button) {
         )
     },
     effect,
-    update(power, sector, fighting, boss) {
-      cue(fighting ? (boss ? 'overload' : 'pursuit') : '')
+    update(power, sector, fighting, boss, phase) {
+      // Keep the regional loop through the brief pre-flight idle state.
+      const track =
+        phase === 'title'
+          ? local(true, sector)
+          : (fighting || phase === 'play') && !boss
+            ? local(false, sector)
+            : null
+      if (!track) {
+        selected = ''
+        decoded = null
+      }
+      const custom = localCue(track)
+      cue(custom || (fighting ? (boss ? 'overload' : 'pursuit') : ''))
+      action = fighting || !!custom
       if (power > 0.55 && !boosting) effect('boost', 0.37)
       boosting = power > 0.55
-      action = fighting
       chapter = sector % 3
       if (!ctx || muted) return
       drive.gain.setTargetAtTime(0.021 + 0.18 * power, ctx.currentTime, 0.12)

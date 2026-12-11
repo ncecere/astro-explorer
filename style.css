@@ -968,3 +968,21 @@ body[data-phase='intro'] main {
     width: clamp(150px, 10vw, 205px);
   }
 }
+
+.gamepad :is(button, select, input):focus {
+  outline: 3px solid #96f5ff;
+  outline-offset: 4px;
+  box-shadow: 0 0 18px #46cef855;
+}
+.gamepad #choices kbd { visibility: hidden }
+.gamepad #choices button:focus kbd { visibility: visible; font-size: 0 }
+.gamepad #choices button:focus kbd::after { content: "A / ×"; font-size: 12px }
+
+#musicFiles {
+  margin-top: 12px;
+  color: #bbe9ff;
+  font-size: 14px;
+  line-height: 1.5;
+}
+#musicFiles summary { cursor: pointer }
+#musicFiles small, #songs { display: block; margin-top: 8px; max-width: 100% }

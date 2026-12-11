@@ -1,7 +1,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 import { glow, mesh, random } from './cosmos.js'
-import { arena } from './effects.js'
+import { relay } from './station.js'
 
 export const regions = [
   ['The Veil', 'The Warden', 'Roll through the shock rings', 0xff5364],
@@ -53,7 +53,7 @@ export const upgrades = [
   ['Chain reactor', (n) => 'Every third kill grants +' + n + ' s of overdrive'],
 ]
 export function maps(root) {
-  const groups = [arena(root)]
+  const groups = [relay(root)]
   for (let z = 1; z < regions.length; z++) {
     const group = new T.Group()
     root.add(group)
@@ -151,18 +151,13 @@ export function maps(root) {
       }
       group.rotation.y = 0.33
     } else if (z === 4) {
-      mesh(
-        group,
-        new T.SphereGeometry(88, 88, 64),
-        new T.MeshBasicMaterial({ color: 0x010009 }),
-      )
-      ring(90, 2, light)
-      glow(group, tint, 540, 0, 0, -30)
-      for (let i = 0; i < 24; i++) {
-        const disc = ring(115 + i * 5, i % 4 ? 0.65 : 2, i % 5 ? alloy : light)
-        disc.rotation.set(1.32 + i * 0.005, 0.23, -0.35)
-      }
-      group.position.x = 125
+      // The singularity is drawn in sky space. Its observation platform has parallax.
+      root.remove(group)
+      const observatory = relay(root)
+      observatory.rotation.set(0.43, -0.9, 0.3, 'YXZ')
+      observatory.scale.setScalar(0.76)
+      groups[z] = observatory
+      continue
     } else {
       for (let j = 0; j < 5; j++) {
         const arc = ring(160 + j * 42, 4, alloy)

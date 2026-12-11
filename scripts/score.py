@@ -81,7 +81,19 @@ def track(boss):
  save('pursuit' if not boss else 'overload',mix*1.05)
 for name,d in [('shot',.33),('blast',1.6),('boost',1.15),('impact',.48),('swoop',.74),('alarm',1.8)]:
  t=time(d);n=noise(t);low=filt(n,260)*8
- if name=='shot':x=(sweep(t,1820,114,29)+.45*sweep(t,960,76,21)+.3*n*np.exp(-55*t))*np.exp(-16*t)
+ if name=='shot':
+  # Transient, descending plasma tone and a short, overdriven low-mid punch.
+  # The second harmonic keeps the punch audible on small speakers.
+  punch=sweep(t,374,91,65)
+  body=np.tanh(1.8*punch+.56*sweep(t,748,182,65)) * np.exp(-24*t)
+  zap=(sweep(t,1560,198,51)+.34*sweep(t,2370,303,49))*np.exp(-27*t)
+  crack=filt(filt(n,6100),1200,'high')*np.exp(-163*t)
+  hiss=filt(n,1750)*np.exp(-32*t)
+  dry=1.02*body+.62*zap+.81*crack+.67*hiss
+  # A quiet, filtered reflection trails the pulse without washing out the next shot.
+  echo=np.roll(filt(dry,1600),int(.048*sr));echo[:int(.048*sr)]=0
+  x=(dry+.18*echo+.19*sweep(t,540,118,21)*np.exp(-14*t))*np.minimum(1,t/.0007)
+  x*=np.clip((d-t)/.024,0,1)
  if name=='blast':x=(low*1.8+.7*n*np.exp(-7*t)+1.25*sweep(t,167,39,16))*np.exp(-3.6*t)
  if name=='boost':x=(low+filt(n,2200)*1.5+.45*pitch(55+t*232))*np.sin(np.pi*t/d)**1.4
  if name=='impact':x=(low+n*.48+sweep(t,565,92,22))*np.exp(-10*t)

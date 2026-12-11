@@ -14,7 +14,7 @@ export function lighting(renderer, scene, camera, craft) {
     new T.Vector2(innerWidth, innerHeight),
     0.46,
     0.46,
-    0.86,
+    1.04,
   )
   composer.addPass(bloom)
   composer.addPass(new OutputPass())
@@ -128,10 +128,10 @@ export function lighting(renderer, scene, camera, craft) {
       craft.updateWorldMatrix(true, false)
       tails.forEach((f) => f(power, dt))
       exhaust.intensity = 2 + power * 6
-      key.intensity = firing ? 6 + 6 * Math.sin(t * 48) : 0
+      key.intensity = firing * 15
       bloom.strength = document.body.classList.contains('steady')
         ? 0.1
-        : 0.3 + 0.09 * power
+        : 0.195 + 0.075 * power
     },
   }
 }

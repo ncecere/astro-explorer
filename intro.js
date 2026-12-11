@@ -52,8 +52,19 @@ export function opening(audio, done) {
     sync()
     video.src = './launch.mp4'
     watchdog()
-    video.play().catch(() => {
-      if (id === generation) finish()
+    video.play().catch(async (error) => {
+      if (id !== generation) return
+      // Controller presses may not grant browser permission for audible video.
+      if (error.name === 'NotAllowedError' && !video.muted) {
+        video.muted = true
+        try {
+          await video.play()
+          return
+        } catch {
+          if (id !== generation) return
+        }
+      }
+      finish()
     })
   }
 }

@@ -1,8 +1,18 @@
 // Run after generating raw GLBs in Blender.
 import { execFileSync } from 'node:child_process'
 import { renameSync } from 'node:fs'
-for (const name of ['iris', 'fin0', 'fin1', 'fin2', 'shrike', 'skiff']) {
-  const path = 'public/' + name
+for (const name of [
+  'iris',
+  'fin0',
+  'fin1',
+  'fin2',
+  'shrike',
+  'dart',
+  'wraith',
+  'hornet',
+  'skiff',
+]) {
+  const path = (process.env.ECHOFALL_MODELS || 'public') + '/' + name
   execFileSync('node_modules/.bin/gltfpack', [
     '-i',
     path + '.glb',

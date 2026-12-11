@@ -172,6 +172,13 @@
       </p>
       <button id="resume" class="primary">Back</button
       ><button id="return">End run and return to title</button>
+      <details id="musicFiles">
+        <summary>Local soundtrack</summary>
+        <small>Select your licensed copies of L’epopée, Flesh, Turn It Up, Bricks or Deviation. Files stay in this browser.</small>
+        <input id="songs" aria-label="Select local soundtrack files" type="file" accept="audio/*" multiple />
+        <small id="songsStatus" role="status">Original score</small>
+        <button id="clearSongs" hidden>Restore original score</button>
+      </details>
     </dialog>
     <script type="module" src="/main.js"></script>
   </body>
