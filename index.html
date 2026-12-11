@@ -8,6 +8,15 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body class="arcade" data-phase="title">
+    <div id="cinematic" hidden>
+      <video
+        playsinline
+        muted
+        preload="none"
+        aria-label="Echofall launch"
+      ></video
+      ><button>Skip intro · Esc</button>
+    </div>
     <main>
       <header>
         <div id="brand">
@@ -40,6 +49,9 @@
           </div>
         </div>
         <div id="actions">
+          <button id="replay" aria-label="Replay intro" title="Replay intro">
+            ▶
+          </button>
           <button id="sound" aria-label="Toggle sound" title="Toggle sound (M)">
             <svg viewBox="0 0 24 24">
               <path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12" />
@@ -53,8 +65,12 @@
         <h1>ECHO<span>FALL</span></h1>
         <p>Six regions. Eighteen waves. One ship.</p>
         <button id="play" class="primary" disabled>
-          Start run <kbd>Enter ↵</kbd>
+          <span id="ready">Loading ship…</span> <kbd>Enter ↵</kbd>
         </button>
+        <button id="daily" disabled>
+          <strong>Daily challenge</strong><span id="dailyLabel"></span>
+        </button>
+        <small id="dailyInfo"></small>
         <div class="record">
           BEST &nbsp; <b id="best">0</b> <span id="friend"></span>
         </div>
@@ -64,14 +80,18 @@
         <h2 id="destination"></h2>
         <div id="subtitle"></div>
         <div id="choices"></div>
+        <p id="loadout"></p>
       </section>
       <section id="countdown" class="panel" hidden>
         <div id="next"></div>
         <strong id="seconds"></strong>
+        <div id="tip"></div>
+        <small>Enter to launch now</small>
       </section>
       <section id="result" class="panel" hidden>
-        <div class="eyebrow">FLIGHT REPORT</div>
+        <div id="report" class="eyebrow">FLIGHT REPORT</div>
         <h2 id="ending"></h2>
+        <div id="summary"></div>
         <button class="primary" id="retry"></button
         ><button id="share">Share best score</button
         ><input id="url" readonly hidden /><button id="home">Main menu</button>
@@ -85,9 +105,13 @@
         <div id="target">
           <i></i>
           <div id="range"></div>
+          <div id="targetHP"></div>
         </div>
         <div id="arrow">▲</div>
         <div id="reticle">·</div>
+        <div id="danger" hidden></div>
+        <div id="kill"></div>
+        <div id="rollMeter"><small id="rollLabel"></small></div>
         <div id="message" role="status"></div>
         <div id="buff"></div>
         <div id="prize"></div>
@@ -106,7 +130,7 @@
           </div>
           <div id="keys">
             <span><kbd>WASD</kbd> Steer</span><span><kbd>Space</kbd> Fire</span
-            ><span><kbd>R</kbd> Lock</span
+            ><span id="lockKey"><kbd>R</kbd> Track <b id="fuel">100%</b></span
             ><span><kbd>Q</kbd><kbd>E</kbd> Roll</span
             ><span><kbd>Shift</kbd> Boost</span>
           </div>
@@ -115,19 +139,36 @@
     </main>
     <dialog>
       <h2>Flight controls</h2>
+      <label class="option"
+        >Graphics
+        <select id="quality">
+          <option value="auto">Adaptive</option>
+          <option value="high">High</option>
+          <option value="low">Performance</option>
+        </select></label
+      >
+      <label class="option"
+        ><input type="checkbox" id="invert" /> Invert pitch · Pull down to
+        climb</label
+      >
+      <label class="option"
+        ><input type="checkbox" id="steady" /> Reduce flashes and camera
+        shake</label
+      >
       <label
         >Volume <output id="level"></output
         ><input type="range" id="volume" min="0" max="100" value="32"
       /></label>
-      <article>WASD, arrows or drag · Steer</article>
+      <article>WASD, arrows or right-drag · Steer</article>
       <article>Space or click · Fire &nbsp; R · Track target</article>
       <article>Shift · Boost &nbsp; C · Brake</article>
-      <article>Q / E · Roll through attacks to dodge</article>
+      <article>Q / E · Roll just before impact for +350</article>
       <article>1 / 2 / 3 · Pick an upgrade between waves</article>
       <article>M · Mute &nbsp; Esc · Pause or resume</article>
       <p>
-        Fly through six regions. Pickups last seconds. Ship upgrades last until
-        the end of your run.
+        Hold R for up to 3 seconds. Release and steer to recharge. Aim without
+        tracking for 0.55 s. Gold brackets earn 35% more damage and 50% more
+        elimination points. Watch the red arc for incoming shots.
       </p>
       <button id="resume" class="primary">Back</button
       ><button id="return">End run and return to title</button>

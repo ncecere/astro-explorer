@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { mesh, glow, V, random } from './cosmos.js'
+import { mesh, glowMap, glow, V, random } from './cosmos.js'
 export function arena(root) {
   const station = new T.Group()
   root.add(station)
@@ -67,7 +67,8 @@ export function particles(root) {
   const sparks = new T.Points(
     geometry,
     new T.PointsMaterial({
-      size: 0.88,
+      map: glowMap,
+      size: 2.4,
       vertexColors: true,
       transparent: true,
       depthWrite: false,
@@ -76,9 +77,11 @@ export function particles(root) {
   )
   root.add(sparks)
   sparks.frustumCulled = false
-  let cursor = 0
+  let cursor = 0,
+    active = 0
   return {
     pop(pos, num) {
+      active = 1.15
       for (let j = 0; j < num; j++) {
         const i = cursor++ % n
         pos.toArray(positions, 3 * i)
@@ -87,6 +90,9 @@ export function particles(root) {
       }
     },
     tick(dt) {
+      sparks.visible = active > 0
+      if (!sparks.visible) return
+      active -= dt
       for (let i = 0; i < n; i++) {
         if (life[i] <= 0) continue
         const l = Math.max(0, (life[i] -= dt))

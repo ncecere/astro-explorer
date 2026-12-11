@@ -12,6 +12,7 @@ export function soundtrack(button) {
     action = false
   const slider = document.getElementById('volume')
   slider.value = localStorage.getItem('echo-volume') ?? '32'
+  let paused = false
   let volume = Number(slider.value) / 100
   const display = () =>
     (document.getElementById('level').textContent = slider.value + '%')
@@ -21,7 +22,8 @@ export function soundtrack(button) {
     localStorage.setItem('echo-volume', slider.value)
     display()
     if (muted && volume) toggle()
-    if (ctx) mix.gain.setTargetAtTime(volume, ctx.currentTime, 0.06)
+    if (ctx)
+      mix.gain.setTargetAtTime(paused ? 0 : volume, ctx.currentTime, 0.06)
   }
   let muted = localStorage.getItem('echo-mute') === 'yes'
   const paint = () => {
@@ -105,13 +107,6 @@ export function soundtrack(button) {
     'pursuit',
     'overload',
   ]
-  const data = files.map((name) =>
-    fetch(
-      './audio/' +
-        name +
-        (['pursuit', 'overload'].includes(name) ? '.mp3' : '.wav'),
-    ).then((r) => r.arrayBuffer()),
-  )
   let current = '',
     music,
     boosting = false
@@ -153,15 +148,20 @@ export function soundtrack(button) {
     if (muted) return
     if (!ctx) {
       ctx = new AudioContext()
-      files.forEach(async (name, i) => {
+      files.forEach(async (name) => {
         try {
-          samples.set(name, await ctx.decodeAudioData(await data[i]))
+          const type = ['pursuit', 'overload'].includes(name) ? 'mp3' : 'wav'
+          const response = await fetch('./audio/' + name + '.' + type)
+          samples.set(
+            name,
+            await ctx.decodeAudioData(await response.arrayBuffer()),
+          )
         } catch (err) {
           console.warn('Audio load failed', name, err)
         }
       })
       mix = ctx.createGain()
-      mix.gain.value = volume
+      mix.gain.value = paused ? 0 : volume
       mix.connect(ctx.createDynamicsCompressor()).connect(ctx.destination)
       drive = ctx.createGain()
       drive.gain.value = 0.025
@@ -193,7 +193,11 @@ export function soundtrack(button) {
     paint()
     start()
     if (ctx)
-      mix.gain.setTargetAtTime(muted ? 0 : volume, ctx.currentTime, 0.035)
+      mix.gain.setTargetAtTime(
+        muted || paused ? 0 : volume,
+        ctx.currentTime,
+        0.035,
+      )
     note(392, 1.7)
   }
   button.onclick = toggle
@@ -206,6 +210,15 @@ export function soundtrack(button) {
   return {
     note,
     toggle,
+    pause(on) {
+      paused = on
+      if (ctx)
+        mix.gain.setTargetAtTime(
+          muted || paused ? 0 : volume,
+          ctx.currentTime,
+          0.018,
+        )
+    },
     effect,
     update(power, sector, fighting, boss) {
       cue(fighting ? (boss ? 'overload' : 'pursuit') : '')

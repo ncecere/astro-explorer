@@ -1,0 +1,58 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+const browser = await chromium.launch({ channel: 'chrome' })
+try {
+  const p = await browser.newPage()
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  await p.goto(process.env.URL || 'http://127.0.0.1:5173')
+  await p.waitForSelector('#play:enabled')
+  assert.equal(
+    await p.evaluate(() =>
+      performance
+        .getEntriesByType('resource')
+        .some((x) => x.name.includes('launch.mp4')),
+    ),
+    false,
+  )
+  await p.click('#play')
+  await p.waitForFunction(
+    () => document.querySelector('video').currentTime > 0.2,
+  )
+  assert.equal(
+    await p.evaluate(() => document.querySelector('video').duration),
+    43,
+  )
+  const video = p.locator('video')
+  assert.equal(await video.evaluate((v) => v.muted), false)
+  await p.keyboard.press('m')
+  assert.equal(await video.evaluate((v) => v.muted), true)
+  await p.keyboard.press('m')
+  assert.equal(await video.evaluate((v) => v.muted), false)
+  if (!process.env.REALTIME) await video.evaluate((v) => (v.playbackRate = 4))
+  await p.waitForFunction(
+    () => document.querySelector('video').currentTime > 42,
+    null,
+    { timeout: 65000 },
+  )
+  await p.waitForSelector('#countdown')
+  await p.keyboard.press('Escape')
+  await p.click('#return')
+  await p.click('#replay')
+  await p.waitForSelector('#cinematic')
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('#title')
+  await p.click('#play')
+  await p.waitForSelector('#countdown', { timeout: 1400 })
+  await p.route('**/launch.mp4', (route) => route.abort())
+  await p.evaluate(() => localStorage.removeItem('echo-intro'))
+  await p.reload()
+  await p.click('#play')
+  await p.waitForSelector('#countdown', { timeout: 4000 })
+  assert.deepEqual(errors, [])
+  console.log(
+    'First launch, full 43s film, replay, skip, repeat launch and unavailable video fallback passed',
+  )
+} finally {
+  await browser.close()
+}

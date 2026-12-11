@@ -1,15 +1,24 @@
+import { opening } from './intro.js'
+import {
+  day,
+  dailyRegion,
+  dailyRule,
+  rules,
+  seededRandom,
+  recordKey,
+} from './challenge.js'
 import { lighting } from './lighting.js'
 import { battle } from './combat.js'
 import { soundtrack } from './audio.js'
 import { regions, upgrades } from './campaign.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { cosmos, glow, V, mesh, random } from './cosmos.js'
+import { cosmos, glowMap, glow, V, mesh, random } from './cosmos.js'
 import { tunnel } from './transit.js'
 const $ = (id) => document.getElementById(id)
 const renderer = new T.WebGLRenderer({
-  antialias: true,
+  antialias: false,
   powerPreference: 'high-performance',
 })
 document.body.append(renderer.domElement)
@@ -33,7 +42,7 @@ const craft = new T.Group(),
   pilot = new T.Group()
 scene.add(pilot)
 pilot.add(craft)
-const loader = new GLTFLoader()
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const fleet = Object.fromEntries(
   await Promise.all(
     ['shrike', 'iris', 'fin0', 'fin1', 'fin2', 'skiff'].map(async (name) => [
@@ -49,23 +58,13 @@ const { composer, update: lightFrame } = lighting(
   camera,
   craft,
 )
-ship.updateMatrixWorld(true)
-const parts = new Map()
 ship.traverse((o) => {
-  if (!o.isMesh) return
-  o.geometry.deleteAttribute('uv')
-  if (!parts.has(o.material)) parts.set(o.material, [])
-  parts.get(o.material).push(o.geometry.applyMatrix4(o.matrixWorld))
+  if (o.material?.name === 'Plasma')
+    o.material = new T.MeshBasicMaterial({
+      color: new T.Color(1.05, 1.62, 1.96),
+    })
 })
-for (const [mat, pieces] of parts) {
-  mesh(
-    craft,
-    mergeGeometries(pieces),
-    mat.name === 'Plasma'
-      ? new T.MeshBasicMaterial({ color: new T.Color(1.05, 1.62, 1.96) })
-      : mat,
-  )
-}
+craft.add(ship)
 const jets = [-1, 1].map((s) => {
   const g = glow(craft, 0x39bbff, 2.6, s * 1.04, 0.04, 2.04)
   const flame = mesh(
@@ -91,6 +90,7 @@ dust.setAttribute('position', new T.BufferAttribute(coords, 3))
 const specks = new T.Points(
   dust,
   new T.PointsMaterial({
+    map: glowMap,
     size: 0.085,
     color: 0xb9dfff,
     transparent: true,
@@ -100,6 +100,18 @@ const specks = new T.Points(
 scene.add(specks)
 const dialog = document.querySelector('dialog'),
   keys = new Set()
+$('invert').checked = localStorage.getItem('echo-invert') === 'true'
+$('invert').onchange = () =>
+  localStorage.setItem('echo-invert', $('invert').checked)
+$('steady').checked =
+  localStorage.getItem('echo-steady') === 'true' ||
+  (localStorage.getItem('echo-steady') === null &&
+    matchMedia('(prefers-reduced-motion: reduce)').matches)
+$('steady').onchange = () => {
+  document.body.classList.toggle('steady', $('steady').checked)
+  localStorage.setItem('echo-steady', $('steady').checked)
+}
+$('steady').onchange()
 const audio = soundtrack($('sound'))
 let phase = 'title',
   clock = 0,
@@ -125,12 +137,15 @@ function say(msg, duration = 3) {
   $('message').style.opacity = 1
   notice = duration
 }
-const combat = battle(scene, pilot, audio, say, fleet)
+let daily = false,
+  previousBest = 0
+const combat = battle(scene, pilot, craft, audio, say, fleet)
 function screenMode(name) {
   phase = name
   clock = 0
   document.body.dataset.phase = name
-  keys.clear()
+  if (name === 'title' || name === 'end') keys.clear()
+  keys.delete('Mouse')
   drag = null
   $('title').hidden = name !== 'title'
   $('hangar').hidden = name !== 'upgrade'
@@ -151,6 +166,7 @@ function resetFlight() {
 function region(n) {
   sector = n
   sky.userData.region(n)
+  $('lockKey').hidden = daily
   $('sector').textContent =
     regions[n][0].toUpperCase() + '  /  ' + String(n + 1).padStart(2, '0')
 }
@@ -158,26 +174,57 @@ function title() {
   resetFlight()
   region(0)
   screenMode('title')
+  $('dailyLabel').textContent = regions[dailyRegion][0] + ' · ' + dailyRule
+  $('dailyInfo').textContent =
+    rules[dailyRule] +
+    ' · Manual aim · Best ' +
+    Number(localStorage.getItem(recordKey(true)) || 0).toLocaleString()
   $('best').textContent = Number(
     localStorage.getItem('echo-best') || 0,
   ).toLocaleString()
   const other = Number(new URLSearchParams(location.search).get('best'))
   $('friend').textContent =
-    other > 0 ? 'Friend’s best  ' + other.toLocaleString() : ''
+    other > 0
+      ? 'Friend · ' +
+        (new URLSearchParams(location.search).has('daily')
+          ? 'Daily '
+          : 'Campaign ') +
+        other.toLocaleString()
+      : ''
   combat.root.visible = false
 }
 function countdown() {
+  combat.charge = 1
   screenMode('countdown')
   combat.root.visible = true
   $('next').textContent =
-    regions[sector][0] +
-    '   /   ' +
-    (combat.boss ? regions[sector][1] : 'Wave ' + (combat.wave + 1))
+    (daily ? 'DAILY  /  ' : '') +
+    (regions[sector][0] +
+      '   /   ' +
+      (combat.boss ? regions[sector][1] : 'Wave ' + (combat.wave + 1)))
   $('seconds').textContent = '3'
+  $('tip').textContent =
+    daily && !combat.boss
+      ? rules[dailyRule] +
+        ' · Manual aim · ' +
+        ($('invert').checked ? 'S / ↓ to climb' : 'W / ↑ to climb')
+      : combat.boss
+        ? regions[sector][2]
+        : [
+            ($('invert').checked ? 'S / ↓ to climb' : 'W / ↑ to climb') +
+              '  ·  Space to fire  ·  R to track  ·  Q / E to roll',
+            'Red arc? Roll just before impact for +350.',
+            'Aim without R. Gold brackets mean precision damage.',
+            'Boost past incoming fire. Hold C for tight turns.',
+            'Time a roll through the shock ring to recover 16 shield.',
+            'Eliminate enemies within four seconds to chain points.',
+          ][(sector * 2 + combat.wave) % 6]
 }
 function launch(retry = false) {
   resetFlight()
-  region(retry ? combat.zone : 0)
+  previousBest = Number(localStorage.getItem(recordKey(daily)) || 0)
+  region(retry ? combat.zone : daily ? dailyRegion : 0)
+  combat.daily = daily
   combat.reset(sector, retry)
   warp = false
   countdown()
@@ -197,7 +244,21 @@ combat.onClear = (z, w, points, build) => {
   $('subtitle').textContent = warp
     ? 'Regional refit · Choose one double upgrade'
     : 'Choose one upgrade for the rest of this run'
-  choices = [0, 1, 2].map((i) => (i * 2 + z + w) % 6)
+  const draw = daily ? seededRandom(w) : Math.random
+  const pool = upgrades
+    .map((_, i) => i)
+    .filter((i) => i !== 3 || build[i] + (warp ? 2 : 1) <= 6)
+  choices = []
+  // Rotate the guaranteed offensive choice; draw two others without replacement.
+  const anchor = (z + w) % 2 ? 2 : 0
+  choices.push(...pool.splice(pool.indexOf(anchor), 1))
+  while (choices.length < 3)
+    choices.push(...pool.splice(Math.floor(draw() * pool.length), 1))
+  $('loadout').textContent =
+    build
+      .map((lv, i) => (lv ? upgrades[i][0] + ' ' + lv : ''))
+      .filter(Boolean)
+      .join('   ·   ') || 'Stock ship  ·  Pick with 1, 2 or 3'
   $('choices').replaceChildren()
   choices.forEach((id, i) => {
     const b = document.createElement('button')
@@ -207,7 +268,7 @@ combat.onClear = (z, w, points, build) => {
       '</kbd><strong>' +
       upgrades[id][0] +
       '</strong><span>' +
-      upgrades[id][1] +
+      upgrades[id][1](warp ? 2 : 1) +
       '</span><small>LV ' +
       build[id] +
       ' → ' +
@@ -238,21 +299,41 @@ function menu() {
   $('resume').textContent = phase === 'title' ? 'Back' : 'Resume'
   $('return').hidden = phase === 'title'
   dialog.showModal()
+  audio.pause(true)
 }
+dialog.addEventListener('close', () => audio.pause(false))
 $('help').onclick = menu
 $('resume').onclick = () => dialog.close()
 $('return').onclick = () => {
   dialog.close()
   title()
 }
-$('play').disabled = false
-$('play').onclick = () => launch()
+$('ready').textContent = 'Start run'
+$('daily').disabled = $('play').disabled = false
+let replay = false
+const showIntro = opening(audio, () => (replay ? title() : launch()))
+function intro(rewatch) {
+  replay = rewatch
+  screenMode('intro')
+  showIntro()
+}
+$('replay').onclick = () => intro(true)
+$('play').onclick = () => {
+  daily = false
+  if (!$('steady').checked && !localStorage.getItem('echo-intro')) intro(false)
+  else launch()
+}
+$('daily').onclick = () => {
+  daily = true
+  launch()
+}
 $('retry').onclick = () =>
   launch(combat.retry() !== 0 || $('stage').textContent.startsWith('SHIP LOST'))
 $('home').onclick = title
 $('share').onclick = async () => {
   const url = new URL(location.origin + location.pathname)
-  url.searchParams.set('best', localStorage.getItem('echo-best') || 0)
+  if (daily) url.searchParams.set('daily', day)
+  url.searchParams.set('best', localStorage.getItem(recordKey(daily)) || 0)
   if (
     ['localhost', '127.0.0.1'].includes(url.hostname) &&
     import.meta.env.VITE_LAN_HOST
@@ -278,9 +359,15 @@ addEventListener('keydown', (e) => {
     menu()
     return
   }
+  if (
+    e.target.tagName === 'BUTTON' &&
+    e.code === 'Enter' &&
+    ['title', 'end', 'upgrade'].includes(phase)
+  )
+    return
   if (phase === 'title' && e.code === 'Enter') {
     e.preventDefault()
-    launch()
+    $('play').click()
     return
   }
   if (phase === 'end' && e.code === 'Enter') {
@@ -288,21 +375,28 @@ addEventListener('keydown', (e) => {
     $('retry').click()
     return
   }
+  if (phase === 'countdown' && e.code === 'Enter') {
+    e.preventDefault()
+    clock = 3
+    return
+  }
   if (phase === 'upgrade' && /^Digit[123]$/.test(e.code)) {
     choose(Number(e.code.slice(-1)) - 1)
     return
   }
-  if (phase === 'play' || phase === 'countdown') keys.add(e.code)
+  if (!['title', 'end'].includes(phase)) keys.add(e.code)
   if (phase === 'play' && ['KeyQ', 'KeyE'].includes(e.code))
     combat.spin(e.code === 'KeyQ' ? -1 : 1)
 })
 addEventListener('keyup', (e) => keys.delete(e.code))
 const surface = renderer.domElement
+surface.oncontextmenu = (e) => e.preventDefault()
 surface.onpointerdown = (e) => {
   if (phase !== 'play') return
-  keys.add('Mouse')
+  if (e.button === 0) keys.add('Mouse')
   surface.setPointerCapture(e.pointerId)
-  drag = { x: e.clientX, y: e.clientY, turn: 0, lift: 0 }
+  if (e.button === 2 || e.pointerType === 'touch')
+    drag = { x: e.clientX, y: e.clientY, turn: 0, lift: 0 }
 }
 surface.onpointermove = (e) => {
   if (!drag) return
@@ -313,9 +407,14 @@ surface.onlostpointercapture = () => {
   drag = null
   keys.delete('Mouse')
 }
-addEventListener('blur', () => {
+function suspend() {
   keys.clear()
   drag = null
+  if (!dialog.open && ['play', 'countdown'].includes(phase)) menu()
+}
+addEventListener('blur', suspend)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) suspend()
 })
 const key = (...codes) => Number(codes.some((c) => keys.has(c)))
 function interlude(dt) {
@@ -393,7 +492,18 @@ function marker() {
     $('target').hidden = false
     $('target').style.left = (1 + x) * 50 + '%'
     $('target').style.top = (1 + y) * 50 + '%'
+    $('target').classList.toggle('locked', combat.locked)
+    $('target').classList.toggle('precise', combat.precise)
+    $('target').classList.toggle(
+      'beside',
+      Math.abs(x) < 0.35 && Math.abs(y) < 0.38,
+    )
+    $('targetHP').style.setProperty(
+      '--life',
+      Math.max(0, (100 * target.hp) / target.max) + '%',
+    )
     $('range').textContent =
+      (combat.locked ? '◆ ' : '') +
       target.name.toUpperCase() +
       ' · ' +
       Math.round(pilot.position.distanceTo(target.group.position)) +
@@ -421,9 +531,21 @@ function fly(dt) {
   {
     target = combat.focus
     lift += key('KeyW') - key('KeyS')
-    lift = T.MathUtils.clamp(lift, -1, 1)
+    lift = T.MathUtils.clamp(lift, -1, 1) * ($('invert').checked ? -1 : 1)
   }
-  const track = target && key('KeyR')
+  const held = !daily && key('KeyR')
+  const track = (combat.assisted = !!target && !!held && combat.charge > 0)
+  // Recharge by flying the ship. A timed tap of R alone can't sustain a lock.
+  if (track) combat.charge = Math.max(0, combat.charge - dt / 3)
+  else if (!held && (Math.abs(turn) > 0.15 || Math.abs(lift) > 0.15))
+    combat.charge = Math.min(1, combat.charge + dt / 3)
+  const fuel =
+    combat.charge === 0
+      ? held
+        ? 'Release'
+        : 'Steer'
+      : Math.ceil(100 * combat.charge) + '%'
+  if ($('fuel').textContent !== fuel) $('fuel').textContent = fuel
   let assist = 1
   if (track) {
     delta.subVectors(target.group.position, pilot.position).normalize()
@@ -449,12 +571,58 @@ function fly(dt) {
   flight.lerp(delta, 1 - Math.exp(-dt * (track ? 4.6 : throttle ? 2.45 : 1.28)))
   speed = flight.length()
   offset.copy(flight).multiplyScalar(dt)
+  if (combat.slip)
+    offset.add(
+      delta.set(combat.slip * dt, 0, 0).applyQuaternion(pilot.quaternion),
+    )
   pilot.position.add(offset)
   {
     combat.update(dt, key, offset)
     if (phase !== 'play') return
     if (combat.retry() !== null) {
       $('ending').textContent = $('stage').textContent
+      $('report').textContent =
+        (daily ? 'DAILY · ' : '') +
+        (combat.points > previousBest ? 'NEW PERSONAL BEST' : 'FLIGHT REPORT')
+      const { kills, hits, shots, chain, dodges, elapsed, damage, manual } =
+        combat.stats
+      const grade =
+        (hits / Math.max(1, shots)) * 0.55 +
+        (0.25 * manual) / Math.max(1, hits) +
+        (0.2 * chain) / 6
+      $('report').textContent +=
+        '  ·  RANK ' +
+        (grade > 0.82 ? 'S' : grade > 0.66 ? 'A' : grade > 0.45 ? 'B' : 'C')
+      $('summary').innerHTML =
+        [
+          [kills, 'Eliminations'],
+          [Math.round((100 * hits) / Math.max(1, shots)) + '%', 'Accuracy'],
+          ['×' + chain, 'Best chain'],
+          [dodges, 'Dodges'],
+          [manual, 'Precise hits'],
+          [
+            Math.floor(elapsed / 60) +
+              ':' +
+              String(Math.floor(elapsed % 60)).padStart(2, '0'),
+            'Flight time',
+          ],
+        ]
+          .map(
+            ([v, label]) =>
+              '<div><strong>' +
+              v +
+              '</strong><small>' +
+              label +
+              '</small></div>',
+          )
+          .join('') +
+        '<p>' +
+        regions[sector][0] +
+        ' · Wave ' +
+        (combat.wave + 1) +
+        ' · ' +
+        damage +
+        ' damage taken</p>'
       $('retry').textContent = $('stage').textContent.startsWith('VICTORY')
         ? 'Play again'
         : 'Retry region'
@@ -489,7 +657,7 @@ function fly(dt) {
     .add(pilot.position)
   camera.quaternion.copy(chase)
   camera.rotateZ(roll * 0.21)
-  if (combat.shake) {
+  if (combat.shake && !$('steady').checked) {
     camera.position.x += Math.sin(t * 103) * combat.shake
     camera.position.y += Math.cos(t * 87) * combat.shake
   }
@@ -497,11 +665,6 @@ function fly(dt) {
   sky.position.copy(camera.position)
   $('value').textContent = Math.round(Math.abs(speed))
   $('meter').style.setProperty('--pct', power * 100 + '%')
-  $('bearing').textContent =
-    String(((Math.round((-yaw * 180) / Math.PI) % 360) + 360) % 360).padStart(
-      3,
-      '0',
-    ) + '°'
   $('ticks').style.backgroundPosition = yaw * 160 + 'px 0'
   marker()
   $('bearing').textContent = $('stage').textContent
@@ -510,7 +673,9 @@ let last = performance.now()
 renderer.setAnimationLoop((now) => {
   const dt = Math.max(0.001, Math.min(0.066, (now - last) / 1000))
   last = now
-  if (dialog.open && t > 0) return
+  if (phase === 'intro') return
+  if ((dialog.open && t > 0) || document.hidden) return
   fly(dt)
+  sky.userData.cull(camera)
   composer.render()
 })

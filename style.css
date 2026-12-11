@@ -671,3 +671,300 @@ body:is([data-phase='upgrade'], [data-phase='countdown']) main {
   color: var(--ice);
   letter-spacing: 2px;
 }
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  color: #d7e8ff;
+}
+.option input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--ice);
+}
+select {
+  margin-left: auto;
+  background: #152740;
+  color: white;
+  padding: 6px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+#targetHP {
+  position: absolute;
+  top: 69px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 80px;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    currentColor var(--life),
+    #39475d var(--life)
+  );
+}
+.arcade #target.locked {
+  color: #91ffda;
+}
+.arcade #target.locked i {
+  border: 2px solid;
+  border-radius: 14px;
+  clip-path: polygon(
+    0 0,
+    34% 0,
+    34% 66%,
+    100% 66%,
+    100% 100%,
+    66% 100%,
+    66% 34%,
+    0 34%
+  );
+  transform: rotate(45deg);
+}
+#range {
+  background: #030b1cb8;
+  border-radius: 4px;
+  padding: 3px 5px;
+  letter-spacing: 1px;
+}
+#danger,
+#kill {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+#danger {
+  width: 153px;
+  height: 153px;
+  border-radius: 50%;
+  border: 4px solid #ff6c53;
+  clip-path: polygon(15% 0, 85% 0, 50% 52%);
+  filter: drop-shadow(0 0 6px red);
+}
+#kill {
+  top: 34%;
+  color: #ffe9ac;
+  font: bold 14px monospace;
+  letter-spacing: 1px;
+}
+.arcade #reticle.hit {
+  border-color: #ffcd74;
+  background: #ffbd4538;
+  box-shadow: 0 0 18px #ffc17d99;
+}
+#rollMeter {
+  position: absolute;
+  right: 3%;
+  bottom: calc(5% + 48px);
+  width: 132px;
+}
+#rollMeter:after {
+  content: '';
+  display: block;
+  height: 4px;
+  background: linear-gradient(
+    90deg,
+    #ffbe78 var(--charge),
+    #395168 var(--charge)
+  );
+  margin-top: 5px;
+}
+#rollMeter.ready:after {
+  background: var(--ice);
+}
+#rollMeter.ready small {
+  color: var(--ice);
+}
+.arcade #buff {
+  bottom: calc(5% + 92px);
+  max-width: 36%;
+  text-align: right;
+  line-height: 1.6;
+}
+#summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+#summary strong {
+  font-size: 20px;
+  color: var(--ice);
+}
+#summary p {
+  grid-column: 1/-1;
+  margin: 4px;
+}
+#loadout,
+#tip {
+  font-size: 14px;
+  line-height: 1.55;
+  background: #071425c7;
+  padding: 9px 16px;
+  border-radius: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 15px auto;
+}
+.steady #damage {
+  display: none;
+}
+#daily {
+  margin-top: 14px;
+  height: 44px;
+  padding: 0 16px;
+  justify-content: flex-start;
+  gap: 14px;
+  border-color: #82d5ee70;
+}
+#dailyLabel {
+  font: 11px monospace;
+  color: var(--ice);
+}
+#dailyInfo {
+  line-height: 1.4;
+  letter-spacing: 1px;
+  margin-top: 10px;
+  max-width: 365px;
+}
+#shieldValue {
+  font-size: 10px;
+  letter-spacing: 0;
+}
+#hull small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#rollMeter {
+  bottom: calc(5% + 40px);
+}
+#target.locked i {
+  filter: drop-shadow(0 0 3px #06141a);
+}
+#range {
+  white-space: nowrap;
+}
+#summary p {
+  font-size: 13px;
+}
+#choices span {
+  font-size: 13px;
+}
+@media (max-aspect-ratio: 114/100) {
+  #daily,
+  #dailyInfo {
+    margin: 12px auto 0;
+  }
+  #title {
+    top: 65%;
+  }
+}
+.arcade #compass {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #030916ce 14%,
+    #030916ce 86%,
+    transparent
+  );
+  padding: 4px 0 8px;
+}
+#hull small {
+  white-space: nowrap;
+}
+#fuel {
+  color: var(--ice);
+  display: inline-block;
+  min-width: 7ch;
+}
+#range,
+.arcade #target {
+  filter: drop-shadow(0 1px 3px #020314);
+}
+#cinematic {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #020512;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+#cinematic video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  position: absolute;
+}
+#cinematic button {
+  position: absolute;
+  bottom: 6%;
+  right: 4%;
+  width: auto;
+  padding: 0 18px;
+  background: #050c20b8;
+}
+body:not([data-phase='title']) #replay,
+body[data-phase='intro'] main {
+  display: none;
+}
+#countdown small {
+  margin-top: 20px;
+  opacity: 0.72;
+}
+.arcade #target.precise {
+  color: #ffe48c;
+}
+.arcade #target.beside #range,
+.arcade #target.beside #targetHP {
+  left: calc(50% + clamp(104px, 12vw, 175px));
+}
+.arcade #target.beside #range {
+  top: 11px;
+}
+.arcade #target.beside #targetHP {
+  top: 34px;
+}
+@media (max-height: 800px) {
+  dialog {
+    padding: 18px 24px;
+    width: min(520px, 94vw);
+    font-size: 14px;
+  }
+  dialog h2 {
+    margin-bottom: 10px;
+  }
+  dialog .option {
+    margin: 8px 0;
+  }
+  dialog article {
+    padding: 7px 0;
+  }
+  dialog p {
+    line-height: 1.4;
+    margin: 9px 0;
+  }
+  dialog button,
+  dialog .primary {
+    height: 40px;
+    margin-top: 7px;
+  }
+}
+
+.arcade #reticle {
+  filter: drop-shadow(0 0 2px #041120) drop-shadow(0 1px 1px #041120);
+}
+@media (min-width: 1280px) {
+  #rollLabel,
+  #hull small,
+  #remaining,
+  #shieldValue {
+    font-size: clamp(11px, 0.7vw, 14px);
+  }
+  .arcade #hull,
+  #rollMeter {
+    width: clamp(150px, 10vw, 205px);
+  }
+}

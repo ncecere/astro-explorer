@@ -27,6 +27,7 @@ try {
       return connect.call(this, dest, ...args)
     }
   })
+  await p.addInitScript(() => localStorage.setItem('echo-intro', 'seen'))
   await p.goto(process.env.URL || 'http://127.0.0.1:5173/')
   await p.click('#play')
   await p.waitForSelector('body[data-phase=play]', { state: 'attached' })
@@ -50,7 +51,12 @@ try {
   assert.ok(await p.evaluate(() => window.peak() < 0.001))
   await p.keyboard.press('m')
   await p.waitForFunction(() => window.peak() > 0.01)
-  console.log('Mute and resume passed')
+  await p.keyboard.press('Escape')
+  await p.waitForTimeout(240)
+  assert.ok(await p.evaluate(() => window.peak() < 0.001))
+  await p.click('#resume')
+  await p.waitForFunction(() => window.peak() > 0.01)
+  console.log('Mute, pause and resume passed')
 } finally {
   await browser.close()
 }

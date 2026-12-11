@@ -18,15 +18,36 @@ export function lighting(renderer, scene, camera, craft) {
   )
   composer.addPass(bloom)
   composer.addPass(new OutputPass())
+  const quality = document.getElementById('quality')
+  quality.value = localStorage.getItem('echo-quality') || 'auto'
+  let recovery = 0,
+    scale = 1,
+    frames = 0,
+    slow = 0,
+    fast = 0
   const size = () => {
+    const low = quality.value === 'low' || scale <= 0.65
+    for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
+      if (rt.samples !== (low ? 0 : 2)) {
+        rt.samples = low ? 0 : 2
+        rt.dispose()
+      }
+    }
+    bloom.enabled = !low
     composer.setPixelRatio(
       Math.min(
-        1.5,
+        low ? 1 : 1.5,
         devicePixelRatio,
-        Math.sqrt(3100000 / (innerWidth * innerHeight)),
-      ),
+        Math.sqrt((low ? 1040000 : 3100000) / (innerWidth * innerHeight)),
+      ) * (low ? 1 : scale),
     )
     composer.setSize(innerWidth, innerHeight)
+  }
+  quality.onchange = () => {
+    scale = 1
+    recovery = slow = fast = frames = 0
+    size()
+    localStorage.setItem('echo-quality', quality.value)
   }
   size()
   addEventListener('resize', size)
@@ -86,11 +107,31 @@ export function lighting(renderer, scene, camera, craft) {
   return {
     composer,
     update(power, dt, firing, t) {
+      if (quality.value === 'auto') {
+        recovery = Math.max(0, recovery - dt)
+        frames++
+        if (dt > 0.023) slow++
+        if (dt < 0.018) fast++
+        if (frames === 120) {
+          const prev = scale
+          if (slow > 32) {
+            scale = Math.max(0.6, scale - 0.2)
+            recovery = 12
+          } else if (fast > 114 && recovery === 0) {
+            scale = Math.min(1, scale + 0.1)
+            recovery = 5
+          }
+          frames = slow = fast = 0
+          if (scale !== prev) size()
+        }
+      }
       craft.updateWorldMatrix(true, false)
       tails.forEach((f) => f(power, dt))
       exhaust.intensity = 2 + power * 6
       key.intensity = firing ? 6 + 6 * Math.sin(t * 48) : 0
-      bloom.strength = 0.3 + 0.09 * power
+      bloom.strength = document.body.classList.contains('steady')
+        ? 0.1
+        : 0.3 + 0.09 * power
     },
   }
 }

@@ -26,7 +26,7 @@ for (const [r, a] of [
   grad.addColorStop(r, 'rgba(255,255,255,' + a + ')')
 ctx.fillStyle = grad
 ctx.fillRect(0, 0, 256, 256)
-const glowMap = new T.CanvasTexture(canvas)
+export const glowMap = new T.CanvasTexture(canvas)
 export function glow(parent, color, size, x, y, z, opacity = 1) {
   const o = new T.Sprite(
     new T.SpriteMaterial({
@@ -65,7 +65,7 @@ float n(vec3 p){
 }
 float fb(vec3 p){
  float a=.5,s=0.;
- for(int i=0;i<7;i++){s+=a*n(p);p=p.yzx*2.07+8.;a*=.52;}
+ for(int i=0;i<5;i++){s+=a*n(p);p=p.yzx*2.07+8.;a*=.52;}
  return s;
 }`
 export function cosmos(renderer, scene) {
@@ -139,7 +139,7 @@ export function cosmos(renderer, scene) {
   function planet(x, y, z, r, gas) {
     const p = mesh(
       backdrop,
-      new T.SphereGeometry(r, 128, 96),
+      new T.SphereGeometry(r, 76, 48),
       new T.ShaderMaterial({
         uniforms: { tex: { value: noiseMap }, gas: { value: gas } },
         vertexShader,
@@ -175,7 +175,7 @@ export function cosmos(renderer, scene) {
     planets.push(p)
     mesh(
       p,
-      new T.SphereGeometry(r * 1.045, 128, 80),
+      new T.SphereGeometry(r * 1.045, 64, 40),
       new T.ShaderMaterial({
         vertexShader,
         side: T.BackSide,
@@ -214,7 +214,7 @@ export function cosmos(renderer, scene) {
   glow(backdrop, 0xffebbf, 380, 1530, 480, -5200)
   const rocks = []
   for (let k = 0; k < 5; k++) {
-    const raw = new T.IcosahedronGeometry(1, 6)
+    const raw = new T.IcosahedronGeometry(1, 4)
     raw.deleteAttribute('normal')
     raw.deleteAttribute('uv')
     const geo = mergeVertices(raw),
@@ -260,7 +260,39 @@ export function cosmos(renderer, scene) {
       batch.setMatrixAt(i, o.matrix)
     }
     scene.add(batch)
-    rocks.push(batch)
+    // Keep the original transforms for culling. Upload only visible instances.
+    const transforms = Array.from({ length: batch.count }, (_, i) => {
+      const matrix = new T.Matrix4()
+      batch.getMatrixAt(i, matrix)
+      return {
+        matrix,
+        bounds: new T.Sphere(
+          new V().setFromMatrixPosition(matrix),
+          1.3 * matrix.getMaxScaleOnAxis(),
+        ),
+      }
+    })
+    batch.frustumCulled = false
+    batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    rocks.push({ batch, transforms })
+  }
+  const frustum = new T.Frustum(),
+    mvp = new T.Matrix4()
+  backdrop.userData.cull = (camera) => {
+    camera.updateMatrixWorld()
+    for (const { batch, transforms } of rocks) {
+      batch.updateMatrixWorld()
+      mvp
+        .multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+        .multiply(batch.matrixWorld)
+      frustum.setFromProjectionMatrix(mvp)
+      batch.count = 0
+      for (const { matrix, bounds } of transforms) {
+        if (frustum.intersectsSphere(bounds))
+          batch.setMatrixAt(batch.count++, matrix)
+      }
+      batch.instanceMatrix.needsUpdate = true
+    }
   }
   const star = glow(backdrop, 0xff7033, 6300, 800, 700, -5500)
   const disk = glow(backdrop, 0xffdec1, 2200, 800, 700, -5500)
@@ -301,7 +333,7 @@ export function cosmos(renderer, scene) {
     if (n === 3) planets[0].position.set(900, -3200, -3900)
     if (n === 5) planets[1].position.set(-2120, 950, -4600)
     planets[1].scale.setScalar(n === 1 ? 2.3 : 1)
-    for (const rock of rocks)
+    for (const { batch: rock } of rocks)
       rock.rotation.z = [0, 0.66, -0.9, 1.45, 0.13, -0.45][n]
   }
   return backdrop

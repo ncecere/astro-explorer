@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 import { glow, mesh, random } from './cosmos.js'
 import { arena } from './effects.js'
@@ -38,12 +39,18 @@ export const classes = [
   ['Hornet', 0x6dffa4, 5, 63, 62, 3, 3.8],
 ]
 export const upgrades = [
-  ['Pulse drive', '+25% shot damage'],
-  ['Shield lattice', '+20 max shield and repair 20'],
-  ['Rapid cycling', '+15% fire rate'],
-  ['Phase coils', '+0.12 s roll protection'],
-  ['Salvage core', '+2 s to timed pickups'],
-  ['Repair nanites', 'Restore 3 shield per elimination'],
+  ['Pulse drive', (n) => '+' + 25 * n + '% shot damage'],
+  ['Shield lattice', (n) => '+' + 20 * n + ' max shield and repair ' + 20 * n],
+  ['Rapid cycling', (n) => '+' + 15 * n + '% fire rate'],
+  ['Phase coils', (n) => 'Recharge roll ' + n / 10 + ' s faster'],
+  ['Salvage core', (n) => '+' + 2 * n + ' s to timed pickups'],
+  ['Repair nanites', (n) => 'Restore ' + 3 * n + ' shield per elimination'],
+  [
+    'Echo volley',
+    (n) => 'Double shot for ' + 1.5 * n + ' s longer after a roll',
+  ],
+  ['Aftershock', (n) => 'Clear hostile shots within +' + 30 * n + ' m on roll'],
+  ['Chain reactor', (n) => 'Every third kill grants +' + n + ' s of overdrive'],
 ]
 export function maps(root) {
   const groups = [arena(root)]
@@ -72,9 +79,14 @@ export function maps(root) {
         group.add(frame)
         frame.rotation.z = a
         const r = 165 + random() * 58
-        mesh(frame, new T.BoxGeometry(22, 74, 12), alloy, 0, r, 0)
+        mesh(frame, new T.CylinderGeometry(9, 15, 76, 6), alloy, 0, r, 0)
+        for (const x of [-11, 11]) {
+          mesh(frame, new T.BoxGeometry(1.8, 78, 4), alloy, x, r, 7)
+          for (let k = -3; k <= 3; k++)
+            mesh(frame, new T.BoxGeometry(6, 1.2, 3), alloy, x, r + k * 10, 9)
+        }
         for (let i = -1; i <= 1; i++)
-          mesh(frame, new T.BoxGeometry(2, 58, 2), light, 6 * i, r, 7)
+          mesh(frame, new T.BoxGeometry(1.2, 58, 2), light, 6 * i, r, 12)
       }
       ring(179, 3, alloy)
       ring(185, 1, light)
@@ -94,13 +106,26 @@ export function maps(root) {
             0.4,
             12 + random() * 36,
             110 + random() * 240,
-            6,
+            14,
+            4,
           ),
           ice,
           random() * 860 - 430,
           side * (235 + random() * 115),
           random() * 440 - 220,
         )
+        const verts = tower.geometry.attributes.position
+        for (let vertex = 0; vertex < verts.count; vertex++) {
+          const x = verts.getX(vertex),
+            z = verts.getZ(vertex),
+            y = verts.getY(vertex)
+          const facet =
+            1 +
+            0.105 * Math.sin(Math.atan2(z, x) * 5) +
+            0.035 * Math.cos(y * 0.1)
+          verts.setXYZ(vertex, x * facet + y * 0.055, y, z * facet)
+        }
+        tower.geometry.computeVertexNormals()
         tower.rotation.z = (side > 0 ? Math.PI : 0) + random() * 0.8 - 0.4
       }
     } else if (z === 3) {
@@ -156,6 +181,30 @@ export function maps(root) {
           0,
         ).rotation.z = a - Math.PI / 2
         glow(group, tint, 36, 182 * Math.cos(a), 182 * Math.sin(a), 0)
+      }
+    }
+    // Bake static station sections in group space, preserving luminous sprites.
+    const batches = new Map()
+    group.updateWorldMatrix(true, true)
+    const inverse = group.matrixWorld.clone().invert()
+    group.traverse((part) => {
+      if (!part.isMesh) return
+      if (!batches.has(part.material)) batches.set(part.material, [])
+      batches.get(part.material).push(part)
+    })
+    for (const [mat, parts] of batches) {
+      if (parts.length < 2) continue
+      const geometries = parts.map((part) =>
+        part.geometry.applyMatrix4(
+          new T.Matrix4().multiplyMatrices(inverse, part.matrixWorld),
+        ),
+      )
+      const combined = mergeGeometries(geometries)
+      if (!combined) throw new Error('Incompatible station geometry')
+      mesh(group, combined, mat)
+      for (const part of parts) {
+        part.removeFromParent()
+        part.geometry.dispose()
       }
     }
   }
