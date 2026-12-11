@@ -1,0 +1,22 @@
+{
+  "name": "astro-explorer",
+  "version": "1.0.0",
+  "description": "Echofall, a 3D arcade space adventure",
+  "scripts": {
+    "test": "node scripts/audio-test.mjs && node scripts/check.mjs && node scripts/test.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "play": "VITE_LAN_HOST=$(ipconfig getifaddr en0) npm run build && vite preview --host 0.0.0.0 --port 4173 --strictPort"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "three": "^0.187.0",
+    "vite": "^8.4.2"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
+  },
+  "type": "module"
+}

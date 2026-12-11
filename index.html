@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Echofall · Arcade</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body class="arcade" data-phase="title">
+    <main>
+      <header>
+        <div id="brand">
+          <svg
+            width="42"
+            height="42"
+            viewBox="0 0 44 44"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <circle cx="22" cy="22" r="14" />
+            <ellipse
+              cx="22"
+              cy="22"
+              rx="22"
+              ry="5"
+              transform="rotate(-37 22 22)"
+            />
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M22 11 24 20 31 22 24 24 22 33 20 24 13 22 20 20Z"
+            />
+          </svg>
+          <div>
+            ECHOFALL<small id="sector"
+              >THE VEIL &nbsp; / &nbsp; SECTOR 07</small
+            >
+          </div>
+        </div>
+        <div id="actions">
+          <button id="sound" aria-label="Toggle sound" title="Toggle sound (M)">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12" />
+              <path id="mute" d="M2 2l20 20" />
+            </svg></button
+          ><button id="help" aria-label="Flight controls">?</button>
+        </div>
+      </header>
+      <section id="title" class="panel">
+        <div class="eyebrow">✦ &nbsp; ORBITAL ARCADE</div>
+        <h1>ECHO<span>FALL</span></h1>
+        <p>Six regions. Eighteen waves. One ship.</p>
+        <button id="play" class="primary" disabled>
+          Start run <kbd>Enter ↵</kbd>
+        </button>
+        <div class="record">
+          BEST &nbsp; <b id="best">0</b> <span id="friend"></span>
+        </div>
+      </section>
+      <section id="hangar" class="panel" hidden>
+        <div class="eyebrow" id="clear"></div>
+        <h2 id="destination"></h2>
+        <div id="subtitle"></div>
+        <div id="choices"></div>
+      </section>
+      <section id="countdown" class="panel" hidden>
+        <div id="next"></div>
+        <strong id="seconds"></strong>
+      </section>
+      <section id="result" class="panel" hidden>
+        <div class="eyebrow">FLIGHT REPORT</div>
+        <h2 id="ending"></h2>
+        <button class="primary" id="retry"></button
+        ><button id="share">Share best score</button
+        ><input id="url" readonly hidden /><button id="home">Main menu</button>
+      </section>
+      <div id="hud">
+        <div id="compass">
+          <div id="ticks"></div>
+          <strong id="bearing"></strong>
+        </div>
+        <div id="target">
+          <i></i>
+          <div id="range"></div>
+        </div>
+        <div id="arrow">▲</div>
+        <div id="reticle">·</div>
+        <div id="message" role="status"></div>
+        <div id="buff"></div>
+        <div id="prize"></div>
+        <div id="warning"></div>
+        <div id="damage"></div>
+        <div id="stage"></div>
+        <div id="bossbar"><div></div></div>
+        <div id="hull">
+          <small>SHIELD &nbsp;<b id="shieldValue"></b></small>
+          <div><div id="health"></div></div>
+        </div>
+        <footer>
+          <div id="speed">
+            <small>VELOCITY</small><strong id="value">0</strong> M/S
+            <div id="meter"></div>
+          </div>
+          <div id="keys">
+            <span><kbd>WASD</kbd> Steer</span><span><kbd>Space</kbd> Fire</span
+            ><span><kbd>R</kbd> Lock</span
+            ><span><kbd>Q</kbd><kbd>E</kbd> Roll</span
+            ><span><kbd>Shift</kbd> Boost</span>
+          </div>
+        </footer>
+      </div>
+    </main>
+    <dialog>
+      <h2>Flight controls</h2>
+      <label
+        >Volume <output id="level"></output
+        ><input type="range" id="volume" min="0" max="100" value="32"
+      /></label>
+      <article>WASD, arrows or drag · Steer</article>
+      <article>Space or click · Fire &nbsp; R · Track target</article>
+      <article>Shift · Boost &nbsp; C · Brake</article>
+      <article>Q / E · Roll through attacks to dodge</article>
+      <article>1 / 2 / 3 · Pick an upgrade between waves</article>
+      <article>M · Mute &nbsp; Esc · Pause or resume</article>
+      <p>
+        Fly through six regions. Pickups last seconds. Ship upgrades last until
+        the end of your run.
+      </p>
+      <button id="resume" class="primary">Back</button
+      ><button id="return">End run and return to title</button>
+    </dialog>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
