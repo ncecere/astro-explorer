@@ -252,6 +252,13 @@ export function battle(scene, pilot, audio, say, fleet) {
     health = $('health'),
     bossBar = $('bossbar')
   const models = new Map()
+  let reserves = 0,
+    formation = 0,
+    nextArrival = 0,
+    escorts = 0
+  function bossHealth() {
+    return enemies.reduce((total, e) => total + (e.boss ? e.hp : 0), 0)
+  }
   function spawn() {
     api.boss = wave === 2
     api.wave = wave
@@ -261,13 +268,46 @@ export function battle(scene, pilot, audio, say, fleet) {
     pulse.visible = false
     $('warning').textContent = ''
     bossBar.hidden = !api.boss
-    const boss = wave === 2,
-      n = boss ? (zone === 3 ? 2 : 1) : 3 + wave + zone
-    age = warning = 0
+    age = 0
     surge = 2.45
-    api.focus = null
+    formation = 0
+    nextArrival = 0
+    escorts = 2 + Math.floor(zone / 2)
+    reserves = api.boss ? escorts * 2 : 12 + zone * 3 + wave * 4
+    if (api.boss) {
+      deploy(zone === 3 ? 2 : 1, true)
+      api.bossHP = bossHealth()
+      rapid = Math.min(rapid, 1.2)
+      audio.effect('alarm', 0.22)
+    } else reinforce()
+    api.focus = enemies[0]
+  }
+
+  function reinforce() {
+    const cap = 5 + Math.floor(zone / 2) + wave
+    const size = api.boss ? escorts : Math.min(reserves, cap - enemies.length)
+    deploy(size, false)
+    reserves -= size
+    formation++
+    nextArrival = age + 3.5
+    if (api.boss || formation > 1) {
+      say(
+        (api.boss ? 'Escort flight' : 'Reinforcements') +
+          ' · ' +
+          size +
+          ' incoming',
+        1.35,
+      )
+    }
+  }
+
+  function deploy(n, boss) {
+    const flank = formation % 2 ? 1 : -1
+    const incoming = !boss && (formation > 0 || api.boss)
     for (let i = 0; i < n; i++) {
-      const kind = boss ? 0 : (i + zone + wave) % Math.min(5, zone + wave + 2)
+      const kind = boss
+        ? 0
+        : (i + zone + wave + formation) % Math.min(5, zone + wave + 2)
       const key = zone + '-' + boss + '-' + kind
       if (!models.has(key)) models.set(key, vessel(zone, boss, fleet, kind))
       const group = models.get(key).clone()
@@ -276,23 +316,30 @@ export function battle(scene, pilot, audio, say, fleet) {
       const max = boss
         ? Math.round([88, 114, 145, 94, 220, 290][zone])
         : classes[kind][2] + zone * 2
-      const angle = (i / n) * Math.PI * 2
-      group.position
-        .set(
-          boss
-            ? n === 2
-              ? i
-                ? 58
-                : -58
-              : 0
-            : i === 0
-              ? 0
-              : (i % 2 ? 1 : -1) * (34 + i * 8),
-          boss ? 7 : i === 0 ? 2 : Math.cos(angle) * 21,
-          -(boss ? 198 : 86 + i * 24),
+      const angle = (i / n) * Math.PI * 2 + formation * 1.25
+      group.position.set(
+        boss
+          ? n === 2
+            ? i
+              ? 58
+              : -58
+            : 0
+          : i === 0
+            ? 0
+            : (i % 2 ? 1 : -1) * (34 + i * 8),
+        boss ? 7 : i === 0 ? 2 : Math.cos(angle) * 21,
+        -(boss ? 198 : 86 + i * 24),
+      )
+      if (incoming) {
+        // Bring new flights in from alternating sides of the current view.
+        const slot = i - (n - 1) / 2
+        group.position.set(
+          flank * (72 + slot * 28),
+          42 * Math.sin(angle) + flank * 17,
+          -175 - Math.abs(slot) * 22,
         )
-        .applyQuaternion(pilot.quaternion)
-        .add(pilot.position)
+      }
+      group.position.applyQuaternion(pilot.quaternion).add(pilot.position)
       group.lookAt(pilot.position)
       enemies.push({
         group,
@@ -305,14 +352,6 @@ export function battle(scene, pilot, audio, say, fleet) {
         fire: 1.8 + i * 0.68,
         hit: 0,
       })
-    }
-    api.focus = enemies[0]
-    api.bossHP = enemies.reduce((n, e) => n + e.max, 0)
-    bossBar.hidden = !boss
-    if (boss) {
-      rapid = Math.min(rapid, 1.2)
-      // Boss hint is displayed when the countdown finishes.
-      audio.effect('alarm', 0.22)
     }
   }
   function clear() {
@@ -392,9 +431,15 @@ export function battle(scene, pilot, audio, say, fleet) {
           : 'WAVE ' + (wave + 1) + ' / 3') +
         '   ·   ' +
         String(points).padStart(5, '0')
-    if (wave === 2)
+    const left = reserves + enemies.length
+    $('remaining').textContent =
+      left + ' ' + (left === 1 ? 'HOSTILE' : 'HOSTILES') + ' LEFT'
+    if (wave === 2) {
+      const remaining = bossHealth()
+      bossBar.hidden = remaining === 0
       bossBar.firstElementChild.style.width =
-        (enemies[0] ? (100 * enemies[0].hp) / enemies[0].max : 0) + '%'
+        (100 * remaining) / api.bossHP + '%'
+    }
   }
   const fxMat = new T.MeshBasicMaterial({
     color: 0xffa553,
@@ -466,7 +511,15 @@ export function battle(scene, pilot, audio, say, fleet) {
     sparks.tick(dt)
     collect(dt, pos)
     const enemyDt = dt * (slow ? 0.48 : 1)
-    if (wave === 2 && enemies.length && [0, 2, 5].includes(zone)) {
+    const leader = api.boss && enemies.find((e) => e.boss)
+    if (reserves > 0) {
+      if (api.boss) {
+        const threshold = reserves === escorts ? 0.35 : 0.72
+        if (bossHealth() <= threshold * api.bossHP) reinforce()
+      } else if (!enemies.length || (enemies.length <= 2 && age >= nextArrival))
+        reinforce()
+    }
+    if (leader && [0, 2, 5].includes(zone)) {
       surge -= dt
       if (surge <= 0 && warning <= 0) {
         warning = 1.25
@@ -484,7 +537,7 @@ export function battle(scene, pilot, audio, say, fleet) {
             : 'ROLL NOW   ·   Q / E'
         pulse.visible = true
         pulse.position.lerpVectors(
-          enemies[0].group.position,
+          leader.group.position,
           pos,
           1 - Math.max(0, warning / 1.25),
         )
@@ -519,7 +572,8 @@ export function battle(scene, pilot, audio, say, fleet) {
         }
       }
     }
-    if (warning <= 0 || !enemies.length) {
+    if (warning <= 0 || !leader) {
+      warning = 0
       pulse.visible = false
       $('warning').textContent = ''
     }
@@ -695,15 +749,15 @@ export function battle(scene, pilot, audio, say, fleet) {
           if (!e.hp) {
             chain = 4
             streak = Math.min(6, streak + 1)
-            if (!e.boss && kills++ % 2 === 0)
-              drop(e.group.position, Math.floor(kills / 2) % prizes.length)
+            if (!e.boss && kills++ % 3 === 0)
+              drop(e.group.position, Math.floor(kills / 3) % prizes.length)
             points += (e.boss ? 2000 : 200) * streak * (bounty ? 2 : 1)
             hp = Math.min(capacity(), hp + 3 * build[5])
             burst(e.group.position, e.boss ? 73 : 16)
             root.remove(e.group)
             enemies.splice(enemies.indexOf(e), 1)
             if (!enemies.length) {
-              delay = 1.65
+              if (!reserves) delay = 1.65
               api.focus = null
             }
           }

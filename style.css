@@ -237,7 +237,7 @@ kbd {
   );
 }
 #message {
-  top: 16%;
+  top: calc(4% + 93px);
   max-width: 90%;
   width: max-content;
   background: #061021cf;
@@ -387,7 +387,7 @@ h3 {
 .arcade #bossbar:not([hidden]) {
   display: block;
   position: absolute;
-  top: 11%;
+  top: calc(4% + 67px);
   left: 38%;
   width: 24%;
 }
@@ -428,12 +428,20 @@ h3 {
   #log span {
     display: none;
   }
+  #message {
+    top: calc(4% + 54px);
+    left: 3%;
+    transform: none;
+    max-width: 25%;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
   .arcade #compass {
     display: block;
     top: 12%;
   }
   .arcade #bossbar:not([hidden]) {
-    top: 18%;
+    top: calc(12% + 67px);
   }
 }
 #buff,
@@ -657,4 +665,9 @@ body:is([data-phase='upgrade'], [data-phase='countdown']) main {
   #choices strong {
     font-size: 14px;
   }
+}
+#remaining {
+  margin-top: 6px;
+  color: var(--ice);
+  letter-spacing: 2px;
 }

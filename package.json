@@ -1,6 +1,6 @@
 {
   "name": "astro-explorer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Echofall, a 3D arcade space adventure",
   "scripts": {
     "test": "node scripts/audio-test.mjs && node scripts/check.mjs && node scripts/test.mjs",

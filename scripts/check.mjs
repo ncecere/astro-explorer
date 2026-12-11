@@ -35,6 +35,7 @@ try {
     const seen = new Set(),
       powerups = new Set(),
       phases = new Set()
+    const counts = []
     let last = '',
       rolls = 0,
       refits = 0,
@@ -66,7 +67,11 @@ try {
         if (mode === 'play') {
           for (const code of ['KeyR', 'Space'])
             dispatchEvent(new KeyboardEvent('keydown', { code }))
+          counts.push(
+            parseInt(document.getElementById('remaining').textContent),
+          )
           window.logStage(
+            counts.at(-1),
             document.querySelector('#sector').textContent,
             document.querySelector('#stage').textContent,
           )
@@ -88,6 +93,7 @@ try {
       if (mode === 'end') break
     }
     return {
+      counts,
       seen: [...seen],
       powerups: [...powerups],
       phases: [...phases],
@@ -99,6 +105,10 @@ try {
   console.log(result)
   assert.equal(errors.length, 0)
   assert.ok(result.seen.includes('VICTORY'))
+  assert.deepEqual(
+    result.counts,
+    [12, 16, 5, 15, 19, 5, 18, 22, 7, 21, 25, 8, 24, 28, 9, 27, 31, 9],
+  )
   assert.equal(result.refits, 17)
   assert.equal(result.warps, 5)
   assert.ok(result.powerups.length >= 7)
