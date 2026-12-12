@@ -7,7 +7,7 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript(() =>
-    localStorage.setItem('echo-intro-port-mercy-14', 'seen'),
+    localStorage.setItem('echo-intro-port-mercy-15', 'seen'),
   )
   let attempts = 0
   await page.route('**/fin2.glb*', (r) => {
@@ -35,6 +35,7 @@ try {
           const pos=route.target.group.position.clone()
           const name=route.target.name
           const idle=route.update(.01,pos,()=>false,0)
+          route.start(pilot,z,i)
           const pass=route.update(.01,pos,()=>true,1)
           route.start(pilot,z,i)
           const miss=route.update(9,pos,()=>true,1)
@@ -73,7 +74,10 @@ try {
   assert.equal(rows.length, 12)
   for (const [name, idle, pass, miss, drift] of rows) {
     assert.equal(drift, 'miss', name + ' should require steering')
-    assert.equal(idle, ['Ice gap', 'Fly through'].includes(name) ? 'pass' : '')
+    assert.equal(
+      idle,
+      ['Ice gap', 'Fly through'].includes(name) ? 'pass' : 'miss',
+    )
     assert.equal(pass, 'pass')
     assert.equal(miss, 'miss')
   }

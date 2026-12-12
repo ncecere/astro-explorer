@@ -72,87 +72,122 @@ def sweep(at, d, up, vol):
     )
 
 
-# The cabinet's four-note call returns as the pilot's theme.
-for n, at in enumerate([1.1, 4.6, 8.24, 11.25, 27.25, 40.25]):
-    for i, k in enumerate([64, 71, 74, 76]):
-        note(at + i * 0.16, k + 12 * (n == 2), 0.86, 0.086, "bell", (-1) ** i * 0.33)
+# "Quarter Signal" — a glassy five-note call in the arcade, answered by
+# horns at launch. 160 BPM puts the transmission and ignition on downbeats.
+beat = 0.375
+call = [62, 69, 72, 76, 74]
+
+
+def horn(at, key, duration, gain, pan):
+    t = tline(duration)
+    f = 440 * 2 ** ((key - 69) / 12)
+    phase = 2 * np.pi * f * (t - 0.0012 * (1 - np.exp(-40*t)))
+    phase += .24 * np.sin(33*t) * np.minimum(t*2, 1)
+    edge = .32 + .68 * np.exp(-5*t)
+    voice = np.sin(phase + edge * np.sin(phase * 2))
+    voice += .37 * np.sin(phase*2.006) + .15 * np.sin(phase*3.989)
+    env = np.minimum(1, t/.035) * np.clip((duration-t)/.11, 0, 1)
+    add(at, voice * env, gain, pan)
+
+
+def drum(at, kind, level):
+    t = tline(.64)
+    if kind == 'kick':
+        wave = np.sin(2*np.pi*(50*t+2.3*(1-np.exp(-65*t))))*np.exp(-12*t)
+    elif kind == 'snare':
+        wave = filt(noise(t), 6800) * np.exp(-16*t)
+        wave += .44*np.sin(2*np.pi*(174*t+.32*(1-np.exp(-90*t))))*np.exp(-22*t)
+    else:
+        wave = filt(noise(t), 7900, 'high') * np.exp(-8*t)
+    add(at, wave, level)
+
+
+for at, octave in [(.75, 0), (5.25, 12), (9, 0)]:
+    for i, key in enumerate(call):
+        note(at + i*beat, key+octave, 1.35, .091, 'bell', (i-2)*.26)
 for at in [8.11, 8.52, 10.92, 17.73, 18.46, 21.38, 26.86]:
-    t = tline(0.15)
-    add(at, filt(noise(t), 2100) * np.exp(-22 * t), 0.24)
+    t = tline(.15)
+    add(at, filt(noise(t), 2100) * np.exp(-22*t), .24)
 
+# D minor, Bb major seventh, suspended G, then an A pedal under the distress call.
+for j, keys in enumerate([(38,53,57,64),(34,53,57,62),(31,50,57,60),(33,52,55,62)]):
+    for i,key in enumerate(keys):
+        note(j*3,key,3.7,.079,'pad',i*.38-.57)
 
-def chord(at, root, d, gain):
-    for j, k in enumerate([0, 12, 19, 26, 27 if root == 40 else 28]):
-        note(at, root + k, d, gain * (0.65 if j >= 3 else 1), pan=(j - 2) * 0.21)
-
-
-for j, k in enumerate([40, 36, 33, 40]):
-    chord(j * 2.8, k, 3.68, 0.078)
-beat = 0.5
-for bar, k in enumerate([40, 36, 43, 38, 33, 36, 35, 35, 40, 36, 43, 38, 33, 36, 40]):
-    at = 11.25 + bar * 2
-    chord(at, k, 2.81, 0.115)
+# At the relay the low strings introduce the chase rhythm in half time.
+roots = [38,34,41,36,31,34,33,33,34,33,38,34,41,36,31,34,33,38,34,36]
+for bar, root in enumerate(roots):
+    at = 11.25 + 4*beat*bar
+    if bar == 17:  # The blast lands in a gap before Mae answers.
+        continue
+    third = 3 if root in (31,38) else 4
+    for j, interval in enumerate([0,12,12+third,19,26]):
+        note(at,root+interval,2.25,.077,'pad',.24*(j-2))
     for i in range(8):
-        t = at + i * 0.25
-        if bar < 14:
-            note(t, k + (12 if i in (3, 6) else 0), 0.23, 0.16, "bass")
-        if bar >= 3 and bar < 14:
-            note(
-                t,
-                k + [24, 31, 36, 38, 43, 38, 36, 31][i],
-                0.27,
-                0.065,
-                "bell",
-                0.39 * (-1) ** i,
-            )
-        if bar >= 7 and bar < 14:
-            u = tline(0.28)
-            if i % 2 == 0:
-                add(
-                    t,
-                    np.sin(2 * np.pi * (u * 47 + 3.2 * (1 - np.exp(-u * 42))))
-                    * np.exp(-13 * u),
-                    0.45,
-                )
-            if i % 4 == 2:
-                add(t, filt(noise(u), 5100) * np.exp(-15 * u), 0.2)
-            add(
-                t,
-                filt(noise(u), 7800, "high") * np.exp(-56 * u),
-                0.078,
-                0.3 * (-1) ** i,
-            )
-# Echo the cabinet's four notes as a brass call, then answer in stereo on launch.
-for i, k in enumerate([52, 59, 62, 64]):
-    note(23.25 + i * 0.75, k, 1.28, 0.11, "hero", -0.19)
+        hit = at + i*beat/2
+        if 37.05 <= hit < 38.25 or hit >= 40.1:
+            continue
+        if bar < 4 and i%2:
+            continue
+        note(hit, root+(12 if i in (3,6) else 0), .18, .144,'bass')
+        if 4 <= bar < 17:
+            note(hit,root+[19,24,31,24,19,24,12+third,24][i],.16,.076,'hero',.48*(-1)**i)
+        if bar < 4 or bar in (8,18,19):
+            continue
+        if i in (0,5) or (bar >= 10 and i == 3):
+            drum(hit,'kick',.38)
+        if i in ([2,6] if bar>=10 else [4]):
+            drum(hit,'snare',.24)
+        if bar>=10:
+            drum(hit,'hat',.042 if i%2 else .022)
+for j,key in enumerate([50,45,48,46,43,45,52,49]):
+    horn(11.25+1.5*j,key,1.38,.092,-.19)
+    horn(11.27+1.5*j,key-12,1.24,.072,.25)
 for i in range(12):
-    t = tline(0.24)
-    add(25.75+i*0.125, filt(noise(t), 3200)*np.exp(-26*t), 0.035+i*0.013, (-1)**i*0.22)
+    drum(25.125+i*beat/4,'snare',.028+.011*i)
+
+# The cabinet melody opens out into a syncopated fanfare over the flyby.
 for bar, phrase in enumerate([
-    [64, 71, 74, 76], [79, 78, 76, 72], [71, 74, 79, 83],
-    [81, 78, 74, 69], [72, 76, 79, 81], [79, 76, 72, 67],
-    [71, 74, 76, 83],
+    call, [70,69,65,62], [65,72,77,76], [72,67,64,60],
+    [67,70,74,81], [77,76,74,69], [73,76,81,79],
+    [77,76,74], [70,72,76,79],
 ]):
-    for i, k in enumerate(phrase):
-        at = 27.25 + bar*2 + [0, 0.75, 1, 1.5][i]
-        note(at, k, 0.85 if i == 0 else 0.49, 0.127, "hero", -0.16)
-        note(at+0.023, k-12, 0.68, 0.113, "hero", 0.18)
-note(41.25, 76, 1.72, 0.14, "hero")
-chord(41.25, 40, 1.75, 0.11)
+    at = 26.25 + 1.5*bar
+    for i,key in enumerate(phrase):
+        onset = at + [0,1.5,2,2.5,3][i]*beat
+        if 37.05 <= onset < 38.25:
+            continue
+        d = .55 if i==0 else (.46 if i==len(phrase)-1 else .205)
+        horn(onset,key,d,.129,-.22)
+        horn(onset+.014,key-12,d,.107,.26)
+        if i==0:
+            drum(onset,'hat',.076)
+for j,key in enumerate([38,45,62,66,69,74]):
+    horn(40.23+j*.022,key,2.48,.108,.23*(-1)**j)
+drum(40.25,'kick',.53)
+drum(40.25,'hat',.11)
 sweep(9.52, 2.7, True, 0.47)
 sweep(16.36, 2.43, False, 0.49)
 for at in [17.45, 18.06, 19.54, 21.21]:
     fx(at, "swoop", 0.4, 0.37 if at < 19 else -0.4)
 fx(21.25, "alarm", 0.21)
 sweep(21.36, 6, True, 0.44)
-fx(27.23, "boost", 0.48)
-sweep(27.2, 5.1, True, 0.62)
-fx(31.38, "swoop", 0.38)
-for frame in [11, 20, 43, 51, 74, 93, 67, 79, 95, 110]:
-    fx(32.25 + frame / 24, "shot", 0.24 if frame < 60 else 0.32, 0.33 * (-1) ** frame)
-fx(37.25, "blast", 0.71)
-sweep(37.12, 1.8, False, 0.66)
-fx(39.77, "swoop", 0.36)
+# Launch ribs, near passes, station crossfire, broadside and the rescue.
+fx(26.0, "boost", 0.48)
+sweep(25.92, 1.53, True, 0.59)
+for t, pan in [(16.79, .5), (17.02, -.55), (18.71, .45), (19.37, -.39),
+               (21.91, -.52), (22.31, .53), (26.53, -.62), (27, .4), (27.32, -.42)]:
+    fx(11.25+t, "swoop", 0.32, pan)
+for start, count, spacing in [(16.57,4,.14), (17.36,12,.155), (19.63,5,.12),
+                              (20.87,7,.16), (22.6,5,.16), (23.6,4,.14),
+                              (24.48,4,.14), (25.36,4,.14)]:
+    for i in range(count):
+        fx(11.25+start+i*spacing, "shot", .23 if start<23 else .31, .39*(-1)**i)
+for t in [31.54,37.25]:
+    fx(t, "blast", 0.62)
+    sweep(t-.09, 1.13, False, 0.48)
+fx(38.75, "boost", 0.39)
+sweep(38.24,1.86,True,.51)
 # A short stereo tail and a soft limiter keep transients controlled.
 for delay, mul in [(0.17, 0.13), (0.36, 0.09), (0.61, 0.07)]:
     n = round(delay * sr)

@@ -15,6 +15,7 @@ export function soundtrack(button) {
   const media = { overload: bossUrl, shot: shotUrl }
   let scoreBus,
     effects,
+    combatBus,
     ctx,
     mix,
     drive,
@@ -159,11 +160,13 @@ export function soundtrack(button) {
     src.playbackRate.value = rate
     amp.gain.value = volume
     stereo.pan.value = pan
-    src.connect(amp).connect(stereo).connect(effects)
+    src.connect(amp).connect(stereo).connect(combatBus)
     src.start()
   }
   // Keep cues short and leave space for threat information during rapid fire.
-  let nextWarning = 0,
+  let nextLaunch = 0,
+    nextApproach = 0,
+    nextWarning = [0, 0, 0, 0, 0],
     nextHit = 0,
     nextPass = 0
   function signal(event, pan = 0, kind = 0) {
@@ -176,6 +179,27 @@ export function soundtrack(button) {
       nextHit = now + 0.105
       ping(810, 0.057, 0.047, 0, 'triangle')
       if (event === 'precision') ping(1620, 0.085, 0.047, 0.016)
+    } else if (event === 'launch') {
+      if (now < nextLaunch) return
+      nextLaunch = now + 0.8
+      ping(260, 0.1, 0.052, 0, 'triangle')
+      ping(156, 0.14, 0.047, 0.038, 'triangle')
+    } else if (event === 'proximity') {
+      if (now < nextApproach) return
+      nextApproach = now + 1.5
+      ping(710, 0.12, 0.11)
+      ping(710, 0.12, 0.11, 0.136)
+    } else if (event === 'gravel') {
+      for (let i = 0; i < 6; i++)
+        ping(
+          [92, 167, 74, 211, 125, 63][i],
+          0.135,
+          0.078,
+          i * 0.048,
+          'triangle',
+        )
+    } else if (event === 'hull') {
+      for (const f of [118, 251, 413, 655]) ping(f, 0.62, 0.108)
     } else if (event === 'pass') {
       if (now < nextPass) return
       nextPass = now + 0.32
@@ -205,14 +229,31 @@ export function soundtrack(button) {
       ping(1175, 0.08, 0.038, 0, 'triangle')
       ping(294, 0.18, 0.05, 0.04)
     } else if (event === 'warning' || event === 'critical') {
-      if (event === 'warning' && now < nextWarning) return
-      nextWarning = now + 0.48
+      if (event === 'warning' && now < nextWarning[kind]) return
+      if (event === 'warning')
+        nextWarning[kind] = now + (kind === 1 ? 1.5 : 0.48)
       const gain = scoreBus.gain
       gain.cancelScheduledValues(now)
       gain.setTargetAtTime(0.49, now, 0.028)
       gain.setTargetAtTime(1, now + 0.64, 0.21)
-      const tones = event === 'warning' ? [440, 554, 659] : [494, 370, 247]
+      // Thin the engine and sample bed during tells, independently of the effects slider.
+      const bed = combatBus.gain
+      bed.cancelScheduledValues(now)
+      bed.setTargetAtTime(0.42, now, 0.018)
+      bed.setTargetAtTime(1, now + 0.52, 0.14)
+      const tones =
+        event === 'critical'
+          ? [494, 370, 247]
+          : [
+              [440, 554, 659],
+              [880, 587, 880],
+              [392, 784, 1175],
+              [932, 311, 622],
+              [330, 831, 415],
+            ][kind]
       tones.forEach((n, i) => ping(n, 0.21, 0.128, i * 0.137, 'triangle'))
+    } else if (event === 'plate') {
+      ;[523, 784, 1046].forEach((n, i) => ping(n, 0.24, 0.105, i * 0.075))
     } else if (event === 'clear') {
       ;[330, 494, 659, 740, 988].forEach((n, i) =>
         ping(n, 0.55, 0.095, i * 0.068, 'triangle'),
@@ -314,7 +355,9 @@ export function soundtrack(button) {
       effects = effectsChannel()
       drive = ctx.createGain()
       drive.gain.value = 0.025
-      drive.connect(effects)
+      combatBus = ctx.createGain()
+      combatBus.connect(effects)
+      drive.connect(combatBus)
       motor = ctx.createOscillator()
       motor.type = 'triangle'
       motor.frequency.value = 52

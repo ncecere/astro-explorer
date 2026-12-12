@@ -7,7 +7,7 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript(() =>
-    localStorage.setItem('echo-intro-port-mercy-14', 'seen'),
+    localStorage.setItem('echo-intro-port-mercy-15', 'seen'),
   )
   // Stage a clear and a lethal incoming shot without bypassing the actual
   // refit, loss, retry, score restoration or countdown code paths.

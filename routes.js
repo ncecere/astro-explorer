@@ -24,6 +24,7 @@ export function flightRoute(parent) {
   })
   const light = new T.MeshBasicMaterial({ color: 0x62faff })
   const halo = mesh(gate, new T.TorusGeometry(1, 0.018, 8, 96), light)
+  halo.userData.nonSolid = true
   const collar = new T.InstancedMesh(
     new T.BoxGeometry(0.15, 0.28, 0.19),
     frame,
@@ -70,9 +71,18 @@ export function flightRoute(parent) {
   const origin = new V(),
     right = new V(),
     normal = new V(),
+    previous = new V(),
     delta = new V()
   let time, action, zone
-  const target = { group: gate, hp: 1, max: 1, gate: true }
+  const target = {
+    group: gate,
+    hp: 1,
+    max: 1,
+    gate: true,
+    get canSkip() {
+      return time >= 0.6
+    },
+  }
   return {
     target,
     get canSkip() {
@@ -84,17 +94,46 @@ export function flightRoute(parent) {
     stop() {
       gate.visible = false
     },
-    start(pilot, z, index) {
+    start(pilot, z, index, solids) {
       zone = z
       time = 0
       action = z === 5 ? (index % 2 ? 4 : 1) : z
       const sign = index % 2 ? -1 : 1
-      origin
-        .set(sign * (44 + z * 6), Math.sin(index * 2 + z) * 48, -205)
-        .applyQuaternion(pilot.quaternion)
-        .add(pilot.position)
+      // Try the chosen lane, then alternate bearings around obstructions.
+      let free = false
+      for (const bearing of [
+        0,
+        0.55,
+        -0.55,
+        1,
+        -1,
+        1.57,
+        -1.57,
+        2.5,
+        -2.5,
+        Math.PI,
+      ]) {
+        gate.quaternion
+          .copy(pilot.quaternion)
+          .multiply(
+            new T.Quaternion().setFromAxisAngle(new V(0, 1, 0), bearing),
+          )
+        origin
+          .set(sign * (44 + z * 6), Math.sin(index * 2 + z) * 48, -205)
+          .applyQuaternion(gate.quaternion)
+          .add(pilot.position)
+        if (
+          !solids ||
+          (solids.clear(pilot.position, origin, 4) &&
+            solids.clear(origin, origin, z === 2 ? 117 : 46))
+        ) {
+          free = true
+          break
+        }
+      }
+      if (!free) return false
       gate.position.copy(origin)
-      gate.quaternion.copy(pilot.quaternion)
+      previous.subVectors(pilot.position, origin)
       normal.set(0, 0, 1).applyQuaternion(gate.quaternion)
       right.set(1, 0, 0).applyQuaternion(gate.quaternion)
       gate.scale.setScalar(z === 2 ? 32 : 38)
@@ -104,18 +143,32 @@ export function flightRoute(parent) {
         .set([0x48efff, 0xffad34, 0x92edff, 0x33ffac, 0xce79ff][action])
         .multiplyScalar(2)
       target.name = ['Fly through', 'Boost', 'Ice gap', 'Brake', 'Roll'][action]
+      return true
     },
-    update(dt, pos, key, rolling) {
+    move(dt) {
       time += dt
       if (zone === 2)
         gate.position
           .copy(origin)
           .addScaledVector(right, 22 * Math.sin(time * 1.3))
       halo.scale.setScalar(0.92 + 0.04 * Math.sin(time * 6))
+    },
+    update(dt, pos, key, rolling, moved = false) {
+      if (!moved) this.move(dt)
       delta.subVectors(pos, gate.position)
       const depth = delta.dot(normal)
-      const aligned =
-        delta.addScaledVector(normal, -depth).length() < gate.scale.x
+      if (time >= 9) return 'miss'
+      if (depth > 0) {
+        previous.copy(delta)
+        return ''
+      }
+      // Interpolate in the gate's moving frame. Only the forward crossing
+      // counts, even when boosting across the whole rim in one frame.
+      const before = previous.dot(normal)
+      if (before <= 0) return 'miss'
+      previous.lerp(delta, before / (before - depth))
+      const aligned = previous.lengthSq() < gate.scale.x ** 2
+      previous.copy(delta)
       const ready =
         action === 1
           ? key('ShiftLeft', 'ShiftRight')
@@ -124,9 +177,7 @@ export function flightRoute(parent) {
             : action === 4
               ? rolling > 0
               : true
-      if (depth < -8 || time >= 9) return 'miss'
-      if (depth < 26 && aligned && ready) return 'pass'
-      return ''
+      return aligned && ready ? 'pass' : 'miss'
     },
     get hint() {
       return target.name.toUpperCase() + '  ·  ' + Math.ceil(9 - time) + ' S'

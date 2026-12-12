@@ -41,16 +41,18 @@ try {
       })
     })
   await p.addInitScript(() =>
-    localStorage.setItem('echo-intro-port-mercy-14', 'seen'),
+    localStorage.setItem('echo-intro-port-mercy-15', 'seen'),
   )
   // Keep draft and formation rolls reproducible independently of frame rate
   // and incidental random numbers used for visual effects.
   if (!process.env.URL) {
-    await p.addInitScript(() => {
-      let seed = 131
-      window.scenarioRoll = () =>
-        (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-    })
+    await p.addInitScript(
+      (seed) => {
+        window.scenarioRoll = () =>
+          (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+      },
+      Number(process.env.SEED || 131),
+    )
     await p.route('**/combat.js*', async (route) => {
       const response = await route.fetch()
       await route.fulfill({
@@ -72,7 +74,7 @@ try {
   await p.screenshot({ path: '/tmp/title6.jpg' })
   await p.exposeFunction('logStage', console.log)
   const result = await p.evaluate(
-    async ([passive, realtime]) => {
+    async ([passive, realtime, primary, secondary]) => {
       const seen = new Set(),
         powerups = new Set(),
         phases = new Set()
@@ -144,9 +146,7 @@ try {
             const options = [...document.querySelectorAll('#choices button')]
             const choice =
               options.find((b) =>
-                b.innerText.includes(
-                  refits % 2 ? 'Pulse drive' : 'Repair nanites',
-                ),
+                b.innerText.includes(refits % 2 ? primary : secondary),
               ) ||
               options.find((b) => b.innerText.includes('lattice')) ||
               options[0]
@@ -189,7 +189,12 @@ try {
         flightTicks: window.flightTicks,
       }
     },
-    [process.env.PASSIVE === '1', !!process.env.URL],
+    [
+      process.env.PASSIVE === '1',
+      !!process.env.URL,
+      process.env.PRIMARY || 'Pulse drive',
+      process.env.SECONDARY || 'Repair nanites',
+    ],
   )
   console.log(result)
   if (result.flightTicks) {
@@ -219,7 +224,7 @@ try {
     assert.ok(result.seen.includes('VICTORY'))
     assert.deepEqual(
       result.counts,
-      [12, 16, 5, 15, 19, 5, 18, 22, 7, 21, 25, 8, 16, 28, 9, 27, 31, 9],
+      [12, 16, 5, 20, 24, 5, 18, 22, 7, 21, 21, 8, 20, 22, 9, 27, 24, 9],
     )
     assert.equal(result.refits, 17)
     assert.equal(result.warps, 5)

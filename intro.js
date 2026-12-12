@@ -1,7 +1,7 @@
 import filmUrl from './media/port-mercy.mp4?url'
 
 // Watch state belongs to this cut. Old installations used a generic flag.
-export const filmKey = 'echo-intro-port-mercy-14'
+export const filmKey = 'echo-intro-port-mercy-15'
 // The movie has its own stereo score. Keep the game bus silent during playback.
 export function opening(audio, done) {
   const panel = document.querySelector('#cinematic')
@@ -32,8 +32,19 @@ export function opening(audio, done) {
   // Only time out stalled playback. Slow connections can take more than 43s.
   function watchdog() {
     clearTimeout(timeout)
-    if (!panel.hidden) timeout = setTimeout(finish, 8000)
+    if (!panel.hidden && !document.hidden) timeout = setTimeout(finish, 8000)
   }
+  document.addEventListener('visibilitychange', () => {
+    if (panel.hidden) return
+    watchdog()
+    if (document.hidden) video.pause()
+    else {
+      const id = generation
+      video.play().catch(() => {
+        if (id === generation && !document.hidden) finish()
+      })
+    }
+  })
   video.ontimeupdate = watchdog
   addEventListener(
     'keydown',
@@ -58,7 +69,7 @@ export function opening(audio, done) {
     video.src = filmUrl
     watchdog()
     video.play().catch(async (error) => {
-      if (id !== generation) return
+      if (id !== generation || document.hidden) return
       // Controller presses may not grant browser permission for audible video.
       if (error.name === 'NotAllowedError' && !video.muted) {
         video.muted = true
@@ -66,7 +77,7 @@ export function opening(audio, done) {
           await video.play()
           return
         } catch {
-          if (id !== generation) return
+          if (id !== generation || document.hidden) return
         }
       }
       finish()

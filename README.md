@@ -25,8 +25,8 @@ Open **http://localhost:8080** on the host or use its network address from anoth
 Download the [release](https://github.com/ncecere/astro-explorer/releases/latest) for Linux AMD64 and ARM64. The same Docker archive contains both architectures. On a recent Docker installation, run the following from the download directory.
 
 ```sh
-docker load -i Echofall-1.4.0.tar
-docker run -d --name echofall --restart unless-stopped -p 8080:8080 echofall:1.4.0
+docker load -i Echofall-1.5.0.tar
+docker run -d --name echofall --restart unless-stopped -p 8080:8080 echofall:1.5.0
 ```
 
 Choose one of these deployment methods. The container serves static files on port 8080 using unprivileged Nginx. It needs no accounts, database, API keys or persistent volumes. To share outside your network, route a dedicated HTTPS hostname through your existing reverse proxy to the container's port 8080. Host the game at the root of that hostname. Friends play independent runs and can compare their best scores with a shared link. Scores and preferences are saved per browser and site address.
@@ -37,7 +37,7 @@ Press Enter to start. The first campaign opens with a 43-second 1080p60 film. Sk
 
 | Control | Action |
 | --- | --- |
-| WASD, arrows or right-drag | Steer. Enable Invert pitch in Flight Controls to pull down to climb. |
+| WASD, arrows or mouse | Steer. Click in flight to capture the mouse. Move to steer, click to fire and press Esc to release and pause. Adjust mouse sensitivity from 25% to 200% in Flight Controls or disable capture to use right-drag. Enable Invert pitch in Flight Controls to pull down to climb. |
 | Space or left click | Fire |
 | T | Cycle targets or switch between a gate and its escort |
 | G | Skip an optional gate |
@@ -71,6 +71,8 @@ Line up a target within 5° after 0.55 seconds without tracking. Gold brackets i
 
 Chain three kills in The Veil to activate the relay. Bank away from incoming ice in Icebound and boost through solar fronts in Sunspire. Ember Reach and Nightfall open with hunts. Bring down the marked flight leader to scatter its escorts. In Jade Rift, hold out for evacuation. Each elimination cuts up to 1.5 seconds off the clock, with a minimum hold of 45 seconds. Weavers repair damaged fighters, Phantoms jump between flanks and Lancers fire fast volleys.
 
+Asteroids, station hulls, ice spires and solid ring sections block flight. Brake before a collision to reduce damage. Open gaps remain navigable.
+
 In each region’s second wave, gates appear between enemy formations. Line up the opening and follow the cue. Each successful crossing earns 1,200 points, grants an immediate reward and extends your bonus at the start of the boss fight. Missing or skipping a gate brings in the next formation without a bonus.
 
 | Region | Flight challenge | Immediate reward | Boss bonus |
@@ -96,10 +98,11 @@ With Google Chrome installed and the dev server running on port 5173, run `npm t
 
 Rendered models and music are included. To rebuild the models, run Blender in separate background instances with `blender -b -P scripts/ship.py` and `blender -b -P scripts/fleet.py` from the project root. Both scripts reset the scene. After regenerating both sets of raw models, run `node scripts/pack.mjs` once to compress them.
 
-The opening film uses a custom Blender cabinet, animated CRT graphics and the same compressed fleet, station and materials as the game. The offline renderer uses Chrome with Playwright, writes 1920×1080 frames to temporary folders, then FFmpeg assembles the film with the stereo score and subtitles. Install Blender 5.3, Chrome, FFmpeg with libx264 and libass, and Python with NumPy and SciPy. Run from the project root after rebuilding the models.
+The opening film uses a custom Blender cabinet, animated CRT graphics and the same compressed fleet, station and materials as the game. The opening theme “Quarter Signal” follows the cabinet call through launch and rescue. The flight check tests camera and ship clearance against the station and fleet at 60 Hz. The offline renderer uses Chrome with Playwright, writes 1920×1080 frames to temporary folders, then FFmpeg assembles the film with the stereo score and subtitles. Install Blender 5.3, Chrome, FFmpeg with libx264 and libass, and Python with NumPy and SciPy. Run from the project root after rebuilding the models.
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P scripts/cabinet.py
+node scripts/render-flight.mjs --check
 node scripts/render-flight.mjs --arcade
 node scripts/render-flight.mjs
 python3 scripts/overture.py

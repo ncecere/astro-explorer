@@ -7,7 +7,7 @@ const browser = await chromium.launch({
 try {
   const p = await browser.newPage({ viewport: { width: 1200, height: 760 } })
   p.on('pageerror', console.error)
-  await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy-14', 'seen'))
+  await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy-15', 'seen'))
   await p.goto(process.env.URL || 'http://127.0.0.1:5173')
   await p.waitForSelector('#play:enabled')
   await p.waitForTimeout(800)

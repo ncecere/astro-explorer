@@ -333,6 +333,7 @@ export function cosmos(renderer, scene) {
   }
   const frustum = new T.Frustum(),
     mvp = new T.Matrix4()
+  backdrop.userData.rocks = rocks
   backdrop.userData.cull = (camera) => {
     camera.updateMatrixWorld()
     for (const { batch, transforms } of rocks) {

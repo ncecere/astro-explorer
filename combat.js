@@ -1,3 +1,4 @@
+import { solidWorld, contactTime } from './collisions.js'
 import { pickupSprite, powerDisplay } from './pickups.js'
 import { flightRoute } from './routes.js'
 import { dailyRule, seededRandom, recordKey } from './challenge.js'
@@ -16,7 +17,7 @@ const hull = new T.MeshStandardMaterial({
 
 const loop = new T.TorusGeometry(1, 0.038, 10, 68)
 const flashBall = new T.SphereGeometry(1, 12, 8)
-const marker = new T.MeshBasicMaterial({ color: 0xfff6c3 })
+const marker = new T.MeshBasicMaterial({ color: 0xff4062 })
 export function vessel(zone, boss, fleet, kind) {
   const group = new T.Group(),
     color = boss ? regions[zone][3] : classes[kind][1]
@@ -151,7 +152,17 @@ export function vessel(zone, boss, fleet, kind) {
   }
   return group
 }
-export function battle(scene, pilot, craft, audio, say, fleet) {
+export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
+  const solids = solidWorld(rocks)
+  let bump = 0,
+    approach = false
+  const shotEnd = new V(),
+    beforeMove = new V(),
+    contactSide = new V()
+  const sideOf = (normal) =>
+    -contactSide
+      .copy(normal)
+      .applyQuaternion(inv.copy(pilot.quaternion).invert()).x
   const root = new T.Group()
   scene.add(root)
   const flare = new T.PointLight(0xff6331, 0, 190, 1.7)
@@ -276,7 +287,7 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
         removeDrop(i)
         continue
       }
-      if ((rolling && dist <= 175) || dist <= 95) d.pulled = true
+      if ((rolling && dist <= 175) || dist <= 68) d.pulled = true
       if (d.age > 0.48 && d.pulled)
         o.position.lerp(
           pos,
@@ -318,7 +329,7 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
         removeDrop(i)
       }
     }
-    field.visible = cloak > 0 || rolling > 0
+    field.visible = cloak > 0 && !rolling
 
     showPowers(streak, rapid, cloak, split, slow, bounty, chain)
   }
@@ -367,6 +378,7 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
     aim = new V(),
     up = new V(0, 1, 0)
   const api = {
+    camera: solids.camera,
     stats: stats(),
     root,
     focus: null,
@@ -427,10 +439,14 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
     if (!enemies.length || api.waiting || over) return
     chosen = enemies[(enemies.indexOf(api.focus) + 1) % enemies.length]
     api.focus = chosen
-    selectedUntil = age + 4
+    selectedUntil = route.active ? Infinity : age + 4
     audio.note(690, 0.13, 0.09)
   }
   function spawn() {
+    solids.select(station, route.target.group)
+    approach = false
+    $('proximity').hidden = true
+    bump = 0
     chosen = null
     for (const id of ['kill', 'prize']) {
       $(id)
@@ -477,11 +493,17 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
     nextArrival = 0
     escorts = 2 + Math.floor(zone / 2)
     reserves =
-      zone === 4 && wave === 0
-        ? 16
-        : api.boss
-          ? escorts * 2
-          : 12 + zone * 3 + wave * 4
+      zone === 1 && !api.boss
+        ? wave === 0
+          ? 20
+          : 24
+        : zone === 4 && wave === 0
+          ? 20
+          : api.boss
+            ? escorts * 2
+            : wave === 1 && zone >= 3
+              ? [21, 22, 24][zone - 3]
+              : 12 + zone * 3 + wave * 4
     if (api.boss) {
       deploy(zone === 3 ? 2 : 1, true)
       api.bossHP = bossHealth()
@@ -504,8 +526,12 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
     const cap = api.hunt ? 4 : 5 + Math.floor(zone / 2) + wave
     let size = api.boss ? escorts : Math.min(reserves, cap - enemies.length)
     // Keep a useful last squad without changing the total enemy count.
-    if (!api.boss && !api.hunt && reserves > size && reserves - size < 3)
-      size = reserves - 3
+    if (!api.boss && !api.hunt && reserves > size && reserves - size < 3) {
+      if (reserves < 6) {
+        if (enemies.length) return
+        size = reserves
+      } else size = Math.floor(reserves / 2)
+    }
     deploy(size, false)
     reserves -= size
     formation++
@@ -553,7 +579,7 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
         beacon.scale.setScalar(7)
       }
       const max = boss
-        ? Math.round([235, 300, 405, 260, 490, 1040][zone])
+        ? Math.round([235, 475, 405, 260, 565, 1150][zone])
         : classes[kind][2] +
           zone * 2 +
           (priority ? 20 + zone * 3 : guard ? 14 : 0)
@@ -581,6 +607,13 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
         )
       }
       group.position.applyQuaternion(pilot.quaternion).add(pilot.position)
+      // Pick a free entry lane before a flight arrives.
+      const entry = group.position.clone().sub(pilot.position)
+      for (let attempt = 0; attempt < 8; attempt++) {
+        if (solids.clear(pilot.position, group.position, boss ? 23 : 6)) break
+        entry.applyAxisAngle(up, Math.PI / 4)
+        group.position.copy(pilot.position).add(entry)
+      }
       group.lookAt(pilot.position)
       enemies.push({
         group,
@@ -735,16 +768,20 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
     const left = reserves + enemies.length
     $('remaining').textContent =
       api.survival && age > 0
-        ? 'HOLD OUT · ' + Math.ceil(api.survival) + ' S'
+        ? (api.survival + age <= 45.01 ? 'EVAC IN · ' : 'HOLD OUT · ') +
+          Math.ceil(api.survival) +
+          ' S'
         : api.hunt && age > 0 && left
           ? (zone === 1 ? 'HUNT COURIER' : 'HUNT PHANTOM') +
             ' · ' +
             (Math.ceil(reserves / 4) + Number(enemies.length > 0))
           : route.active
             ? route.hint +
-              (document.body.classList.contains('gamepad')
-                ? ' · R3 SKIP'
-                : ' · G SKIP')
+              (!route.canSkip
+                ? ''
+                : document.body.classList.contains('gamepad')
+                  ? ' · R3 SKIP'
+                  : ' · G SKIP')
             : left === 0
               ? 'SECTOR CLEAR'
               : left + ' ' + (left === 1 ? 'HOSTILE' : 'HOSTILES') + ' LEFT'
@@ -811,7 +848,7 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
     if (ally) api.stats.shots++
     bolts.push({ o, v: v.clone(), ally, lock, life: ally ? 1.45 : 5 })
   }
-  api.update = (dt, key, travel) => {
+  api.update = (dt, key, travel, velocity) => {
     api.flash = (api.flash || 0) * Math.exp(-dt * 38)
     for (const port of ports) {
       port.material.opacity *= Math.exp(-dt * 39)
@@ -857,6 +894,54 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
       direction * 2 * Math.PI * T.MathUtils.smoothstep(rolling, 0, 0.72)
     const pos = pilot.position
     sparks.tick(dt)
+    bump -= dt
+    const gate = route.target.group
+    if (route.active) route.move(dt)
+    const hit = solids.move(station, pos, travel, velocity, dt, gate, enemies)
+    const near = !hit && bump <= 0 && solids.approach(pos, velocity)
+    if (near && !approach) audio.signal('proximity')
+    approach = near
+    $('proximity').hidden = !near
+    if (hit && hit.speed > 4 && bump <= 0) {
+      bump = 0.75
+      const loss =
+        cloak > 0 ? 0 : Math.min(hit.ship ? 8 : 22, Math.ceil(hit.speed * 0.14))
+      sparks.pop(pos, 16)
+      audio.effect(
+        'impact',
+        0.32 + loss * 0.009,
+        hit.rock ? 0.8 : 1.1,
+        sideOf(hit.normal),
+      )
+      audio.signal(hit.rock ? 'gravel' : 'hull', sideOf(hit.normal))
+      api.shake = 0.1 + loss * 0.012
+      say(
+        (hit.ship ? 'Hull' : hit.rock ? 'Asteroid' : 'Structure') +
+          ' impact' +
+          (loss ? ' · −' + loss + ' shield' : ''),
+        0.95,
+      )
+      if (loss) {
+        api.stats.damage += loss
+        hp = Math.max(0, hp - loss)
+        streak = 0
+        if (hp > 0 && hp <= capacity() * 0.3 && hp + loss > capacity() * 0.3)
+          audio.signal('critical')
+        $('damage').animate([{ opacity: 0.6 }, { opacity: 0 }], {
+          duration: 300,
+        })
+        if (!hp) {
+          over = true
+          api.started = false
+          $('warning').textContent = ''
+          say('Ship lost · Enter to retry this wave', 999)
+          hud()
+          return
+        }
+      }
+    }
+    // Lead calculations follow engine velocity, never the roll impulse or collision correction.
+    travel.copy(velocity).multiplyScalar(dt)
     collect(dt, pos)
     const rule = api.daily ? dailyRule : ''
     const enemyDt = dt * (slow ? 0.48 : 1)
@@ -877,7 +962,7 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
         const threshold =
           reserves === escorts
             ? [0.35, 0.28, 0.4, 0.27, 0.32, 0.24][zone]
-            : [0.72, 0.82, 0.65, 0.55, 0.78, 0.7][zone]
+            : [0.72, 0.82, 0.65, 0.55, 0.78, 0.62][zone]
         if (bossHealth() <= threshold * api.bossHP) reinforce()
       } else if (
         wave === 1 &&
@@ -885,17 +970,19 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
           !enemies.length ||
           // The late gates open under fire. A surviving escort occupies
           // one slot in the incoming formation until it is destroyed.
-          ((zone === 4 || zone === 5) &&
-            enemies.length === 1 &&
-            age >= nextArrival))
+          (zone >= 2 && enemies.length === 1 && age >= nextArrival))
       ) {
         if (!route.active) {
           chosen = null
-          route.start(pilot, zone, formation - 1)
+          if (!route.start(pilot, zone, formation - 1, solids)) {
+            reinforce()
+            return
+          }
         }
-        const result = route.update(dt, pos, key, rolling)
+        const result = route.update(dt, pos, key, rolling, true)
         if (result) {
           route.stop()
+          chosen = null
           reinforce()
           if (result === 'pass') {
             api.links++
@@ -937,12 +1024,17 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
         // Give a spent roll time to recover before the timed signal.
         warning = leader.windup = Math.max(1.25, rollWait + 0.5)
         if (zone === 2) {
+          leader.clear = false
           leader.origin = leader.group.position.clone()
           leader.path = new V().subVectors(pos, leader.origin)
           leader.path.addScaledVector(travel, warning / dt)
+          const endpoint = leader.origin.clone().add(leader.path)
+          leader.interrupted = !!solids.block(leader.origin, endpoint, 21)
+          if (leader.interrupted)
+            leader.path.subVectors(endpoint, leader.origin)
         }
         surge = zone === 2 ? 5 : zone === 5 ? 3.6 : 4.35
-        audio.signal('warning')
+        audio.signal('warning', 0, zone === 2 ? 3 : 0)
       }
       if (warning > 0) {
         warning -= dt
@@ -956,14 +1048,17 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
               : 'ROLL NOW   ·   Q / E'
         if (zone === 2) {
           const progress = 1 - Math.max(0, warning / leader.windup)
+          leader.diveStart = leader.group.position.clone()
           leader.group.position
             .copy(leader.origin)
             .addScaledVector(leader.path, progress ** 2)
           const miss = tmp.copy(leader.origin).add(leader.path).distanceTo(pos)
-          $('warning').textContent =
-            miss > 34 ? 'DIVE CLEAR' : 'DIVE · BANK OR BOOST'
+          leader.clear = leader.interrupted || miss > (leader.clear ? 34 : 39)
+          $('warning').textContent = leader.clear
+            ? 'DIVE CLEAR'
+            : 'DIVE · BANK OR BOOST'
           if (warning <= 0) {
-            pulseDodged = miss > 34 || rolling > 0
+            pulseDodged = leader.interrupted || miss > 34 || rolling > 0
             leader.origin = null
           }
         }
@@ -1027,7 +1122,7 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
       if (age >= nextHazard) {
         hazardTime = zone === 2 ? 1.65 : 1.85
         nextHazard = age + 8
-        audio.signal('warning')
+        audio.signal('warning', 0, zone === 2 ? 1 : 2)
         if (zone === 2) {
           intercept.copy(pos).addScaledVector(travel, hazardTime / dt)
           ice.position
@@ -1082,6 +1177,10 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
     const strafe = tmpStrafe
     for (const e of enemies) {
       const { group: g, boss, phase, kind } = e
+      if (e.diveStart) {
+        beforeMove.copy(e.diveStart)
+        e.diveStart = null
+      } else beforeMove.copy(g.position)
       const profile = classes[kind]
       const orbit = age + phase
       if (
@@ -1097,7 +1196,9 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
       }
       if (kind === 5 && age >= (e.repair ?? 2.8)) {
         e.repair = age + 2.7
-        const ally = enemies.find((x) => x !== e && !x.boss && x.hp < x.max)
+        const ally = enemies.find(
+          (x) => x !== e && !x.boss && !x.priority && x.hp < x.max,
+        )
         if (ally) {
           ally.hp = Math.min(ally.max, ally.hp + Math.ceil(ally.max * 0.48))
           sparks.pop(ally.group.position, 18)
@@ -1122,12 +1223,14 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
           .set(Math.sin(orbit) > 0 ? -112 : 112, 42 * Math.cos(orbit), -58)
           .applyQuaternion(pilot.quaternion)
           .add(pos)
+        if (!solids.clear(pos, g.position, 6)) g.position.copy(beforeMove)
+        beforeMove.copy(g.position)
         e.fire = 0.85
       }
       if (boss && zone === 4 && (e.jump ?? 3.5) - age < 0.8) {
         if (!e.blink) {
           e.blink = true
-          audio.note(740, 0.6, 0.1)
+          audio.signal('warning', panAt(g.position), 4)
         }
         $('warning').textContent = 'PHASE SHIFT'
       }
@@ -1138,6 +1241,8 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
           .set(Math.sin(age) * 125, Math.cos(age) * 76, -125)
           .applyQuaternion(pilot.quaternion)
           .add(pos)
+        if (!solids.clear(pos, g.position, 23)) g.position.copy(beforeMove)
+        beforeMove.copy(g.position)
         sparks.pop(g.position, 100)
         e.fire = 0.52
       }
@@ -1163,7 +1268,10 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
         api.focus = e
         best = score
       }
-      strafe.crossVectors(rel, up).normalize()
+      strafe.crossVectors(rel, up)
+      if (strafe.lengthSq() < 0.0001)
+        strafe.set(1, 0, 0).applyQuaternion(pilot.quaternion)
+      strafe.normalize()
       startPos.copy(g.position)
       if (!e.origin) {
         g.position.addScaledVector(travel, boss ? 0.86 : 0.68)
@@ -1218,6 +1326,54 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
             Math.cos(age * 1.2 + phase) -
             0.26 * (g.position.y - pos.y))
       }
+      // Darts commit to a crossing pass. Lancers hold a firing line and recoil.
+      if (!boss && kind === 1 && !e.priority) {
+        if (!e.run && d < 113 && age > (e.nextRun ?? 3)) {
+          e.run = rel.clone().multiplyScalar(-165).addScaledVector(strafe, 32)
+          e.nextRun = age + 8
+        }
+        if (e.run) {
+          g.position.copy(beforeMove).addScaledVector(e.run, enemyDt)
+          if (age > e.nextRun - 6.75) e.run = null
+        }
+      }
+      if (!boss && kind === 7 && e.fire < 0.62) g.position.copy(beforeMove)
+      const clearance = boss ? 21 : 5.2
+      if (!e.origin && age >= (e.checkLane ?? 0)) {
+        e.checkLane = age + 0.38 + 0.09 * Math.abs(Math.sin(phase))
+        if (solids.clear(beforeMove, pos, 0.2)) e.detour = null
+        else if (!e.detour) {
+          const waypoint = new V()
+          if (solids.flank(beforeMove, pos, clearance, waypoint))
+            e.detour = waypoint
+        }
+      }
+      if (e.detour && !e.origin) {
+        const distance = beforeMove.distanceTo(e.detour)
+        g.position.lerpVectors(
+          beforeMove,
+          e.detour,
+          Math.min(
+            1,
+            ((boss ? 64 : 106) * enemyDt) / Math.max(distance, 0.001),
+          ),
+        )
+        if (distance < 2) e.detour = null
+      }
+      // Pass to one side of the pilot instead of crossing the cockpit.
+      const separation = clearance + 2.85
+      if (g.position.distanceToSquared(pos) < separation ** 2) {
+        const away = heading.subVectors(beforeMove, pos).normalize()
+        g.position.copy(pos).addScaledVector(away, separation + 0.1)
+        e.run = null
+        if (!boss) e.sprint = 0.65
+      }
+      if (solids.slide(beforeMove, g.position, clearance)) {
+        e.detour = null
+        e.run = null
+        // Bank around the obstacle rather than repeatedly flying into it.
+        if (!boss) e.sprint = 0.48
+      }
       // Bank into the actual pass, excluding the shared camera travel.
       heading
         .subVectors(g.position, startPos)
@@ -1228,7 +1384,7 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
         .multiplyScalar(boss ? 0 : 0.008)
         .sub(rel)
         .normalize()
-      attitude.lookAt(heading, axisZero, up)
+      attitude.lookAt(heading, axisZero, Math.abs(heading.y) > 0.99 ? axis : up)
       bankRotation.setFromAxisAngle(
         axis,
         boss ? 0.24 * Math.sin(age + phase) : -Math.atan(lateral / 76),
@@ -1259,7 +1415,7 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
       ) {
         if (!e.tell) {
           e.tell = true
-          audio.signal('warning', panAt(g.position))
+          audio.signal('warning', panAt(g.position), 1)
         }
         $('warning').textContent =
           kind === 7
@@ -1269,6 +1425,8 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
               : 'CROSSFIRE  ·  BANK NOW'
       }
       if (e.fire <= 0) {
+        if (kind === 7 && !boss) e.sprint = 0.65
+        if (d < 155) audio.signal('launch', panAt(g.position))
         e.tell = false
         e.volley++
         const pattern = boss
@@ -1415,123 +1573,147 @@ export function battle(scene, pilot, craft, audio, say, fleet) {
         const size = T.MathUtils.clamp(p.distanceTo(pos) / 34, 0.16, 0.88)
         b.o.scale.set(size, size, 2.5 * size)
       }
-      const distance = b.v.length() * enemyDt
-      b.life -= dt
+      const step = b.ally ? dt : enemyDt
+      shotEnd.copy(p).addScaledVector(b.v, step)
+      const obstruction = solids.block(p, shotEnd)
+      let limit = obstruction ? step * obstruction.fraction : step
+      let target = null
       if (b.ally) {
-        for (const e of enemies) {
-          if (e.hp <= 0) continue
-          const along = T.MathUtils.clamp(
-            tmp.subVectors(e.group.position, p).dot(b.v) / b.v.lengthSq(),
-            0,
-            dt,
+        for (const candidate of enemies) {
+          if (candidate.hp <= 0) continue
+          const time = contactTime(
+            p,
+            b.v,
+            candidate.group.position,
+            candidate.boss ? 25 : 7.5,
           )
-          if (tmp.addScaledVector(b.v, -along).length() > (e.boss ? 25 : 7.5))
-            continue
-          if (e.boss && guard?.hp > 0) {
-            sparks.pop(p, 3)
-            b.life = 0
-            break
+          if (
+            time <= limit &&
+            solids.clear(p, candidate.group.position, 0.04)
+          ) {
+            target = candidate
+            limit = time
           }
-          api.stats.hits++
-          b.manual = b.manual && b.lock === e
-          if (b.manual) {
-            api.stats.manual++
-            if (!key('KeyR')) api.charge = Math.min(1, api.charge + 0.055)
-          }
-          // Each armored segment absorbs a full volley. Precision fire
-          // penetrates plating at full strength. Breaking one sheds its mesh.
-          const floor = e.plates
-            ? e.max * (0.4 + 0.15 * e.plates)
-            : e.priority && !e.breakaway
-              ? e.max * 0.55
-              : 0
-          e.hp = Math.max(
-            floor,
-            e.hp -
-              (e.plates && !b.manual ? 0.6 : 1) *
-                (rapid ? 2 : 1) *
-                (1 + build[0] * 0.25) *
-                (b.manual ? 1.35 : 1) *
-                (rule === 'Glass cannon' ? 1.5 : 1),
+        }
+      } else if (
+        contactTime(p, b.v, pos, 4) <= limit &&
+        solids.clear(p, pos, 0.04)
+      )
+        target = pilot
+      if (obstruction && !target) {
+        sparks.pop(shotEnd, 4)
+        recycle(b)
+        bolts.splice(i, 1)
+        continue
+      }
+      b.life -= dt
+      if (b.ally && target) {
+        const e = target
+        p.addScaledVector(b.v, limit)
+        if (e.boss && guard?.hp > 0) {
+          sparks.pop(p, 3)
+          recycle(b)
+          bolts.splice(i, 1)
+          continue
+        }
+        api.stats.hits++
+        b.manual = b.manual && b.lock === e
+        if (b.manual) {
+          api.stats.manual++
+          if (!key('KeyR')) api.charge = Math.min(1, api.charge + 0.055)
+        }
+        // Each armored segment absorbs a full volley. Precision fire
+        // penetrates plating at full strength. Breaking one sheds its mesh.
+        const floor = e.plates
+          ? e.max * (0.4 + 0.15 * e.plates)
+          : e.priority && !e.breakaway
+            ? e.max * 0.55
+            : 0
+        e.hp = Math.max(
+          floor,
+          e.hp -
+            (e.plates && !b.manual ? 0.6 : 1) *
+              (rapid ? 1.25 : 1) *
+              (1 + build[0] * 0.25) *
+              (b.manual ? 1.35 : 1) *
+              (rule === 'Glass cannon' ? 1.5 : 1),
+        )
+        if (e.plates && e.hp <= floor) {
+          const plate = e.group.getObjectByName('plate-' + --e.plates)
+          plate.visible = false
+          burst(e.group.position, 26)
+          e.name = e.plates ? 'Helios · Armor ' + e.plates : 'Helios · Core'
+          say(
+            e.plates
+              ? e.plates === 2
+                ? 'Armor broken · Fan volley'
+                : 'Last plate · Reverse spiral'
+              : 'Core exposed · Solar storm',
+            1.5,
           )
-          if (e.plates && e.hp <= floor) {
-            const plate = e.group.getObjectByName('plate-' + --e.plates)
-            plate.visible = false
-            burst(e.group.position, 26)
-            e.name = e.plates ? 'Helios · Armor ' + e.plates : 'Helios · Core'
-            say(
-              e.plates
-                ? e.plates === 2
-                  ? 'Armor broken · Fan volley'
-                  : 'Last plate · Reverse spiral'
-                : 'Core exposed · Solar storm',
-              1.5,
-            )
-            audio.signal('warning')
+          audio.signal('plate', panAt(e.group.position))
+        }
+        audio.signal(b.manual ? 'precision' : 'hit', panAt(p))
+        fireWait = 0.105
+        e.hit = 0.055
+        b.life = 0
+        points += 10
+        sparks.pop(p, 7)
+        if (e.boss && !e.drop && e.hp <= e.max * 0.5) {
+          e.drop = true
+          if (zone === 1) {
+            e.reverse = true
+            say('Cinder Queen · Reverse spiral', 1.6)
+            e.sprint = 0.8
           }
-          audio.signal(b.manual ? 'precision' : 'hit', panAt(p))
-          fireWait = 0.105
-          e.hit = 0.055
-          b.life = 0
-          points += 10
-          sparks.pop(p, 7)
-          if (e.boss && !e.drop && e.hp <= e.max * 0.5) {
-            e.drop = true
-            if (zone === 1) {
-              e.reverse = true
-              say('Cinder Queen · Reverse spiral', 1.6)
-              e.sprint = 0.8
-            }
-            drop(e.group.position, 1)
-            e.group.userData.crown.scale.setScalar(1.32)
-            audio.note(110, 2, 0.18)
+          drop(e.group.position, 1)
+          e.group.userData.crown.scale.setScalar(1.32)
+          audio.note(110, 2, 0.18)
+        }
+        if (!e.hp) {
+          if (e.guard) say('Relay offline · Warden exposed', 1.5)
+          api.stats.kills++
+          if (build[8] && api.stats.kills % 3 === 0) rapid += build[8]
+          chain = 4
+          streak = Math.min(6, streak + 1)
+          api.stats.chain = Math.max(api.stats.chain, streak)
+          if (zone === 0 && wave === 0 && !relayChain && streak >= 3) {
+            relayChain = 1
+            hp = Math.min(capacity(), hp + 18)
+            split = Math.max(split, 4)
+            points += 1000
+            say('Relay online · Twin shot · +1,000', 1.6)
+            audio.signal('clear')
           }
-          if (!e.hp) {
-            if (e.guard) say('Relay offline · Warden exposed', 1.5)
-            api.stats.kills++
-            if (build[8] && api.stats.kills % 3 === 0) rapid += build[8]
-            chain = 4
-            streak = Math.min(6, streak + 1)
-            api.stats.chain = Math.max(api.stats.chain, streak)
-            if (zone === 0 && wave === 0 && !relayChain && streak >= 3) {
-              relayChain = 1
-              hp = Math.min(capacity(), hp + 18)
-              split = Math.max(split, 4)
-              points += 1000
-              say('Relay online · Twin shot · +1,000', 1.6)
+          if (!e.boss && ++kills % 3 === 0) drop(e.group.position, nextDrop())
+          const gain =
+            (e.boss ? 2000 : 200) *
+            streak *
+            (bounty ? 2 : 1) *
+            (b.manual ? 1.5 : 1)
+          points += gain
+          $('kill').textContent = (b.manual ? 'PRECISE  ' : '') + '+' + gain
+          comboTimer = 0.75
+          hp = Math.min(capacity(), hp + 3 * build[5])
+          burst(e.group.position, e.boss ? 73 : 16)
+          root.remove(e.group)
+          enemies.splice(enemies.indexOf(e), 1)
+          if (api.survival)
+            api.survival = Math.max(0.001, 45 - age, api.survival - 1.5)
+          if (e.priority) {
+            withdraw()
+            points += 1500
+            say('Flight leader down · +1,500', 1.4)
+          }
+          if (!enemies.length) {
+            if (!reserves && !api.survival) {
+              delay = 1.4
               audio.signal('clear')
             }
-            if (!e.boss && ++kills % 3 === 0) drop(e.group.position, nextDrop())
-            const gain =
-              (e.boss ? 2000 : 200) *
-              streak *
-              (bounty ? 2 : 1) *
-              (b.manual ? 1.5 : 1)
-            points += gain
-            $('kill').textContent = (b.manual ? 'PRECISE  ' : '') + '+' + gain
-            comboTimer = 0.75
-            hp = Math.min(capacity(), hp + 3 * build[5])
-            burst(e.group.position, e.boss ? 73 : 16)
-            root.remove(e.group)
-            enemies.splice(enemies.indexOf(e), 1)
-            if (api.survival)
-              api.survival = Math.max(0.001, 45 - age, api.survival - 1.5)
-            if (e.priority) {
-              withdraw()
-              points += 1500
-              say('Flight leader down · +1,500', 1.4)
-            }
-            if (!enemies.length) {
-              if (!reserves && !api.survival) {
-                delay = 1.4
-                audio.signal('clear')
-              }
-              api.focus = null
-            }
+            api.focus = null
           }
-          break
         }
-      } else if (b.life > 0 && p.distanceTo(pos) < 4 + distance * 0.48) {
+      } else if (target && b.life > 0) {
         b.life = 0
         if (precision > 0 && enemies.length) {
           precision = 0

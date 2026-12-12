@@ -143,7 +143,7 @@ export function relay(parent) {
     [216, 26, 6, graphite],
     [220, 17, 4, steel],
     [223, 12, 4, graphite],
-    [226, 7, 2, marker],
+    [226, 7, 2, new T.MeshBasicMaterial({ color: 0x2badcf })],
   ])
     body.drum(m, r, l, z)
   for (let i = 0; i < 4; i++) {

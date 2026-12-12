@@ -9,7 +9,7 @@ try {
     (e) => console.error(e.message) || errors.push(e.message),
   )
   await page.addInitScript(() => {
-    localStorage.setItem('echo-intro-port-mercy-14', 'seen')
+    localStorage.setItem('echo-intro-port-mercy-15', 'seen')
     window.device = {
       index: 1,
       connected: true,
@@ -127,7 +127,15 @@ try {
   await press(15)
   assert.equal(await page.inputValue('#volume'), '37')
   await press(12)
+  assert.equal(await focus(), 'sensitivity')
+  await press(15)
+  assert.equal(await page.inputValue('#sensitivity'), '105')
   await press(12)
+  assert.equal(await focus(), 'capture')
+  await press(12)
+  assert.equal(await focus(), 'steady')
+  await press(12)
+  assert.equal(await focus(), 'invert')
   await press(0)
   assert.ok(await page.isChecked('#invert'))
   await press(1)

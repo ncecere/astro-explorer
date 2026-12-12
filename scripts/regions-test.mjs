@@ -6,7 +6,7 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript(() => {
-    localStorage.setItem('echo-intro-port-mercy-14', 'seen')
+    localStorage.setItem('echo-intro-port-mercy-15', 'seen')
     const start = AudioBufferSourceNode.prototype.start
     window.music = []
     AudioBufferSourceNode.prototype.start = function (...args) {

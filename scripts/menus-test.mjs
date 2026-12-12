@@ -7,7 +7,7 @@ try {
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   await page.addInitScript(() =>
-    localStorage.setItem('echo-intro-port-mercy-14', 'seen'),
+    localStorage.setItem('echo-intro-port-mercy-15', 'seen'),
   )
   await page.route('**/combat.js*', async (route) => {
     const response = await route.fetch()

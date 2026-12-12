@@ -5,7 +5,7 @@ try {
   const p = await browser.newPage()
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy', 'seen'))
+  await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy-14', 'seen'))
   await p.goto(process.env.URL || 'http://127.0.0.1:5173')
   await p.waitForSelector('#play:enabled')
   assert.equal(
@@ -64,7 +64,7 @@ try {
       ? route.continue()
       : route.abort(),
   )
-  await p.evaluate(() => localStorage.removeItem('echo-intro-port-mercy-14'))
+  await p.evaluate(() => localStorage.removeItem('echo-intro-port-mercy-15'))
   await p.reload()
   await p.click('#play')
   await p.waitForSelector('#countdown', { timeout: 4000 })

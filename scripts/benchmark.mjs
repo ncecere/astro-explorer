@@ -28,10 +28,12 @@ try {
       const response = await route.fetch()
       await route.fulfill({
         response,
-        body: (await response.text()).replace(
-          'points = bank',
-          'wave=2; points = bank',
-        ),
+        body: (await response.text())
+          .replace('points = bank', 'wave=2; points = bank')
+          .replace(
+            'api.bossHP = bossHealth()',
+            'api.bossHP = bossHealth(); if(zone===5){enemies[0].hp*=0.54;enemies[0].plates=1}',
+          ),
       })
     })
   }
@@ -64,7 +66,9 @@ try {
       return row
     }
   })
-  await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy-14', 'seen'))
+  await p.addInitScript(() =>
+    localStorage.setItem('echo-intro-port-mercy-15', 'seen'),
+  )
   await p.goto(process.env.URL || 'http://127.0.0.1:5173/')
   await p.waitForSelector('#play:enabled')
   console.log(
@@ -101,6 +105,7 @@ try {
       null,
       { timeout: 3000 },
     )
+  if (boss) await p.waitForTimeout(2600)
   await p.keyboard.down('r')
   await p.keyboard.down('Space')
   console.log(
@@ -109,7 +114,7 @@ try {
       let prev = await frame()
       window.read()
       const rows = []
-      for (let i = 0; i < 120; i++) {
+      for (let i = 0; i < 480; i++) {
         const now = await frame()
         rows.push([now - prev, ...window.read()])
         prev = now
@@ -118,8 +123,8 @@ try {
         const vals = rows.map((r) => r[k]).sort((a, b) => a - b)
         return {
           name,
-          p50: Math.round(vals[60] * 10) / 10,
-          p95: Math.round(vals[114] * 10) / 10,
+          p50: Math.round(vals[240] * 10) / 10,
+          p95: Math.round(vals[456] * 10) / 10,
         }
       })
     }),

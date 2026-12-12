@@ -13,18 +13,18 @@ Style: Title,Avenir Next,109,&H00FFF5DE,&H00000000,&H00110000,&H400D0602,-1,-1,0
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 0,0:00:00.40,0:00:05.54,Signal,,0,0,0,,{\fad(310,310)}PORT MERCY   /   1987
+Dialogue: 0,0:00:00.40,0:00:02.88,Signal,,0,0,0,,{\fad(310,310)}PORT MERCY   /   1987
 Dialogue: 0,0:00:01.00,0:00:05.48,Voice,,0,0,0,,{\fad(240,200)}Three years ago, my sister Mae disappeared.
 Dialogue: 0,0:00:06.02,0:00:10.62,Voice,,0,0,0,,{\fad(200,220)}Tonight she beat my high score.
 Dialogue: 0,0:00:11.43,0:00:17.14,Signal,,0,0,0,,{\fad(140,280)}INCOMING   /   MAE   •   RELAY 01
 Dialogue: 0,0:00:11.64,0:00:14.09,Voice,,0,0,0,,{\fad(100,120)}Hey, kid. Can you hear me?
 Dialogue: 0,0:00:14.24,0:00:17.27,Voice,,0,0,0,,{\fad(120,150)}I've got nine ships full of people.
 Dialogue: 0,0:00:17.59,0:00:20.96,Voice,,0,0,0,,{\fad(130,160)}Six gates to get them home.
-Dialogue: 0,0:00:21.44,0:00:24.50,Voice,,0,0,0,,{\fad(120,160)}The Warden just sealed the first one.
-Dialogue: 0,0:00:24.72,0:00:27.13,Voice,,0,0,0,,{\fad(120,130)}I saved you a ship.
-Dialogue: 0,0:00:27.59,0:00:31.70,Signal,,0,0,0,,{\fad(100,250)}SKIFF  07   /   PILOT LINK STABLE
-Dialogue: 0,0:00:28.07,0:00:31.69,Voice,,0,0,0,,{\fad(180,240)}Same controls as the arcade.
-Dialogue: 0,0:00:32.48,0:00:34.71,Signal,,0,0,0,,{\fad(80,180)}MAE   /   GET HIM OFF MY TAIL!
+Dialogue: 0,0:00:21.44,0:00:24.05,Voice,,0,0,0,,{\fad(120,160)}The Warden just sealed the first one.
+Dialogue: 0,0:00:24.18,0:00:26.10,Voice,,0,0,0,,{\fad(120,130)}I saved you a ship.
+Dialogue: 0,0:00:26.13,0:00:29.55,Signal,,0,0,0,,{\fad(100,250)}SKIFF  07   /   PILOT LINK STABLE
+Dialogue: 0,0:00:26.45,0:00:29.56,Voice,,0,0,0,,{\fad(180,240)}Same controls as the arcade.
+Dialogue: 0,0:00:31.98,0:00:34.71,Signal,,0,0,0,,{\fad(80,180)}MAE   /   GET HIM OFF MY TAIL!
 Dialogue: 0,0:00:37.87,0:00:40.20,Signal,,0,0,0,,{\fad(120,240)}MAE   /   I OWE YOU A QUARTER.
 Dialogue: 0,0:00:40.22,0:00:42.94,Title,,0,0,0,,{\fad(290,440)\pos(640,330)}ECHO{\c&HFFE893&}FALL
 Dialogue: 0,0:00:40.62,0:00:42.88,Signal,,0,0,0,,{\an5\pos(640,417)\fad(150,340)}01   /   THE VEIL

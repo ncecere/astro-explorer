@@ -5,7 +5,7 @@ try {
   const p = await b.newPage({ viewport: { width: 644, height: 1296 } })
   p.setDefaultTimeout(5000)
   await p.addInitScript(() =>
-    localStorage.setItem('echo-intro-port-mercy-14', 'seen'),
+    localStorage.setItem('echo-intro-port-mercy-15', 'seen'),
   )
   await p.route('**/combat.js*', async (r) => {
     const response = await r.fetch()

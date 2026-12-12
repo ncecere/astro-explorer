@@ -123,6 +123,16 @@ scene.add(specks)
 $('buildVersion').textContent = 'v' + version
 const dialog = document.querySelector('dialog'),
   keys = new Set()
+const sensitivity = $('sensitivity')
+sensitivity.value = localStorage.getItem('echo-sensitivity') || '100'
+sensitivity.oninput = () => {
+  $('sensitivityValue').textContent = sensitivity.value + '%'
+  localStorage.setItem('echo-sensitivity', sensitivity.value)
+}
+sensitivity.oninput()
+$('capture').checked = localStorage.getItem('echo-capture') !== 'off'
+$('capture').onchange = () =>
+  localStorage.setItem('echo-capture', $('capture').checked ? 'on' : 'off')
 $('invert').checked = localStorage.getItem('echo-invert') === 'true'
 $('invert').onchange = () =>
   localStorage.setItem('echo-invert', $('invert').checked)
@@ -136,6 +146,7 @@ $('steady').onchange = () => {
 }
 $('steady').onchange()
 const audio = soundtrack($('sound'))
+let cameraReach = Infinity
 let phase = 'title',
   clock = 0,
   t = 0,
@@ -153,7 +164,7 @@ let phase = 'title',
   choices = [],
   pending = 0
 const flight = new V(),
-  chase = new T.Quaternion(),
+  mouseDelta = new T.Vector2(),
   tunnelFrame = tunnel(scene)
 function say(msg, duration = 3) {
   $('message').innerHTML = msg
@@ -162,8 +173,17 @@ function say(msg, duration = 3) {
 }
 let daily = false,
   previousBest = 0
-const combat = battle(scene, pilot, craft, audio, say, fleet)
+const combat = battle(
+  scene,
+  pilot,
+  craft,
+  audio,
+  say,
+  fleet,
+  sky.userData.rocks,
+)
 function screenMode(name) {
+  releaseMouse()
   phase = name
   clock = 0
   document.body.dataset.phase = name
@@ -177,12 +197,15 @@ function screenMode(name) {
   $('message').style.opacity = 0
 }
 function resetFlight() {
+  cameraReach = Infinity
   speed = pitch = yaw = roll = pitchRate = yawRate = 0
   pilot.position.set(0, 0, 0)
   pilot.rotation.set(0, 0, 0)
+  craft.visible = true
+  for (const { flame, g } of jets) flame.visible = g.visible = true
   craft.rotation.set(0, 0, 0)
   craft.position.set(0, 0, 0)
-  chase.identity()
+  mouseDelta.set(0, 0)
   flight.set(0, 0, 0)
   camera.quaternion.identity()
 }
@@ -387,8 +410,8 @@ combat.onClear = (z, w, points, build) => {
 function choose(i) {
   if (phase !== 'upgrade') return
   audio.note(554, 0.55, 0.08)
-  combat.advance(choices[i])
   region(pending)
+  combat.advance(choices[i])
   if (warp) {
     screenMode('exit')
     audio.effect('swoop', 0.25)
@@ -397,6 +420,7 @@ function choose(i) {
 let resumeDelay = 0
 let confirmUntil = 0
 function menu() {
+  releaseMouse()
   confirmUntil = 0
   $('return').textContent = 'End run and return to title'
   $('resumeTimer').hidden = true
@@ -519,8 +543,8 @@ addEventListener('keydown', (e) => {
     choose(Number(e.code.slice(-1)) - 1)
     return
   }
-  if (resumeDelay > 0) return
   if (!['title', 'end'].includes(phase)) keys.add(e.code)
+  if (resumeDelay > 0) return
   if (phase === 'play' && e.code === 'KeyT') combat.cycle()
   if (phase === 'play' && e.code === 'KeyG') combat.skipGate()
   if (phase === 'play' && ['KeyQ', 'KeyE'].includes(e.code))
@@ -528,11 +552,58 @@ addEventListener('keydown', (e) => {
 })
 addEventListener('keyup', (e) => keys.delete(e.code))
 const surface = renderer.domElement
+function releaseMouse() {
+  mouseDelta.set(0, 0)
+  if (document.pointerLockElement === renderer.domElement)
+    document.exitPointerLock()
+}
+let captured = false
+document.addEventListener('pointerlockchange', () => {
+  const wasCaptured = captured
+  captured = document.pointerLockElement === surface
+  mouseDelta.set(0, 0)
+  drag = null
+  if (captured && (dialog.open || phase !== 'play')) releaseMouse()
+  if (!captured && wasCaptured) {
+    keys.delete('Mouse')
+    if (phase === 'play' && !dialog.open && !resumeDelay) menu()
+  }
+})
+document.addEventListener('pointerlockerror', () => {
+  if (phase === 'play' && !dialog.open)
+    say('Mouse capture unavailable · Right-drag to steer', 2)
+})
+document.addEventListener('mousemove', (e) => {
+  if (!captured || dialog.open || phase !== 'play' || resumeDelay > 0) return
+  const gain = sensitivity.valueAsNumber / 100
+  mouseDelta.x -= e.movementX * gain
+  mouseDelta.y -= e.movementY * gain
+})
+document.addEventListener('mouseup', (e) => {
+  if (e.button === 0) keys.delete('Mouse')
+})
 surface.oncontextmenu = (e) => e.preventDefault()
 surface.onpointerdown = (e) => {
   if (dialog.open || phase !== 'play' || resumeDelay > 0) return
+  if (captured) {
+    if (e.buttons & 1) keys.add('Mouse')
+    return
+  }
   surface.setPointerCapture(e.pointerId)
   syncPointer(e)
+  if (
+    e.pointerType === 'mouse' &&
+    e.button === 0 &&
+    $('capture').checked &&
+    surface.requestPointerLock
+  ) {
+    // Chromium returns a Promise, some browsers only fire change/error events.
+    try {
+      surface.requestPointerLock()?.catch(() => {})
+    } catch {
+      say('Right-drag to steer', 2)
+    }
+  }
 }
 // Chording another mouse button generates pointermove instead of pointerdown.
 surface.onpointermove = (e) => {
@@ -540,6 +611,7 @@ surface.onpointermove = (e) => {
     !dialog.open &&
     phase === 'play' &&
     resumeDelay <= 0 &&
+    !captured &&
     surface.hasPointerCapture(e.pointerId)
   )
     syncPointer(e)
@@ -552,10 +624,12 @@ function syncPointer(e) {
     return
   }
   drag ??= { x: e.clientX, y: e.clientY }
-  drag.turn = T.MathUtils.clamp((drag.x - e.clientX) / 125, -1, 1)
-  drag.lift = T.MathUtils.clamp((drag.y - e.clientY) / 115, -1, 1)
+  const gain = e.pointerType === 'mouse' ? sensitivity.valueAsNumber / 100 : 1
+  drag.turn = T.MathUtils.clamp((gain * (drag.x - e.clientX)) / 125, -1, 1)
+  drag.lift = T.MathUtils.clamp((gain * (drag.y - e.clientY)) / 115, -1, 1)
 }
 surface.onlostpointercapture = () => {
+  if (document.pointerLockElement === surface) return
   drag = null
   keys.delete('Mouse')
 }
@@ -701,7 +775,7 @@ function marker() {
       ' · ' +
       Math.round(pilot.position.distanceTo(target.group.position)) +
       ' M' +
-      (target.gate
+      (target.gate && target.canSkip
         ? document.body.classList.contains('gamepad')
           ? ' · R3 SKIP'
           : ' · G SKIP'
@@ -728,6 +802,27 @@ function fly(dt) {
   let lift = drag?.lift ?? key('ArrowUp') - key('ArrowDown')
   {
     target = combat.focus
+    // Relative motion is integrated over time. A small reservoir smooths
+    // high-rate mouse input and drains fully when the hand stops.
+    if (captured) {
+      // Only remove motion actually used this frame, so a fast flick
+      // turns the same angle as a slower sweep of the same distance.
+      const fraction = 1 - Math.exp(-dt * 32)
+      const dx = T.MathUtils.clamp(
+        mouseDelta.x * fraction,
+        -dt / 0.0026,
+        dt / 0.0026,
+      )
+      const dy = T.MathUtils.clamp(
+        mouseDelta.y * fraction,
+        -dt / 0.0028,
+        dt / 0.0028,
+      )
+      mouseDelta.x -= dx
+      mouseDelta.y -= dy
+      turn += (dx * 0.0026) / dt
+      lift += (dy * 0.0028) / dt
+    }
     turn = T.MathUtils.clamp(turn + pad.turn, -1, 1)
     lift += key('KeyW') - key('KeyS') + pad.lift
     lift = T.MathUtils.clamp(lift, -1, 1) * ($('invert').checked ? -1 : 1)
@@ -767,6 +862,7 @@ function fly(dt) {
   if ($('fuel').textContent !== fuel) $('fuel').textContent = fuel
   let assist = 1
   if (track) {
+    mouseDelta.set(0, 0)
     turn = T.MathUtils.clamp(error * 2.25, -1.32, 1.32)
     lift = T.MathUtils.clamp(elevation * 2.8, -1, 1)
     assist = Math.max(0.24, Math.cos(error))
@@ -799,7 +895,7 @@ function fly(dt) {
     )
   pilot.position.add(offset)
   {
-    combat.update(dt, key, offset)
+    combat.update(dt, key, offset, flight)
     if (phase !== 'play') return
     if (combat.retry() !== null) {
       $('ending').textContent = $('stage').textContent
@@ -870,8 +966,8 @@ function fly(dt) {
   specks.position.copy(pilot.position)
   const power = Math.abs(speed) / 173
   audio.update(power, sector, combat.started, combat.boss, phase)
-  lightFrame(power, dt, combat.flash || 0, t)
-  camera.fov = 62 + power ** 3 * 10
+  lightFrame(power, dt, combat.flash || 0, t, !!combat.roll)
+  camera.fov = 62 + power ** 3 * 3
   camera.updateProjectionMatrix()
   for (const { g, flame } of jets) {
     flame.material.uniforms.time.value = t
@@ -879,19 +975,31 @@ function fly(dt) {
     flame.scale.y = 0.38 + power * 3.4
     flame.position.z = 1.95 + flame.scale.y * 0.5
   }
-  chase.slerp(pilot.quaternion, 1 - Math.exp(-dt * 8.5))
+  // Keep the horizon and gun line stable while the model banks independently.
   const pullback = Math.max(1, Math.min(2.3, 0.79 / camera.aspect))
   camera.position
-    .set(0, 3.1, 12 + power * 1.4)
+    .set(0, 3.65, 13)
     .multiplyScalar(pullback)
-    .applyQuaternion(chase)
+    .applyQuaternion(pilot.quaternion)
     .add(pilot.position)
-  camera.quaternion.copy(chase)
-  camera.rotateZ(roll * 0.21)
+  camera.quaternion.copy(pilot.quaternion)
+  camera.rotateX(-Math.atan((3.65 * pullback) / (115 + 13 * pullback)))
   if (combat.shake && !$('steady').checked) {
     camera.position.x += Math.sin(t * 103) * combat.shake
     camera.position.y += Math.cos(t * 87) * combat.shake
   }
+  combat.camera(pilot.position, camera.position)
+  // Retract immediately for safety, ease back to chase distance after cover.
+  const limit = camera.position.distanceTo(pilot.position)
+  cameraReach = Math.min(limit, cameraReach + dt * 20)
+  if (cameraReach < limit)
+    camera.position.lerp(pilot.position, 1 - cameraReach / limit)
+  const standoff = cameraReach
+  for (const { flame, g } of jets) {
+    flame.visible = standoff > 6
+    g.visible = standoff > 4.5
+  }
+  craft.visible = standoff > 4
   camera.updateMatrixWorld()
   sky.position.copy(camera.position)
   $('value').textContent = Math.round(Math.abs(speed))

@@ -993,3 +993,25 @@ dialog #return {
     bottom: 74px;
   }
 }
+
+#proximity {
+  position:absolute;
+  top:calc(50% + 88px);
+  left:50%;
+  transform:translateX(-50%);
+  padding:5px 12px;
+  color:#ffcf79;
+  background:#160d04ed;
+  border-inline:2px solid currentColor;
+  font:700 14px var(--flight);
+  letter-spacing:0.12em;
+  white-space:nowrap;
+}
+
+/* Keep score feedback clear of urgent calls above the reticle. */
+#warning:not(:empty) { transform: translate(-50%, -50%); }
+@media (max-height: 660px) {
+  #hud:has(#warning:not(:empty)) #kill { visibility: hidden; }
+  #proximity { top:calc(50% + 58px); }
+  #danger { width:100px; height:100px; }
+}

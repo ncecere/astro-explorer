@@ -87,9 +87,9 @@ export function lighting(renderer, scene, camera, craft) {
     scene.add(tail)
     tail.frustumCulled = false
     const pt = new T.Vector3()
-    return (power, dt) => {
-      tail.visible = power > 0.16
-      tail.material.opacity = Math.min(0.95, power * 1.1)
+    return (power, dt, rolling) => {
+      tail.visible = power > 0.16 && !rolling
+      tail.material.opacity = Math.min(0.44, power * 0.84)
       for (let i = n - 1; i > 0; i--)
         for (let j = 0; j < 6; j++) {
           const idx = i * 6 + j
@@ -103,12 +103,26 @@ export function lighting(renderer, scene, camera, craft) {
       }
       if (!tail.visible || Math.abs(verts[2] - verts[8]) > 22)
         for (let i = 1; i < n; i++) verts.copyWithin(6 * i, 0, 6)
+      // Terminate the trail before it can intersect the chase camera.
+      for (let i = 1; i < n; i++) {
+        if (
+          Math.hypot(
+            verts[i * 6] - verts[0],
+            verts[i * 6 + 1] - verts[1],
+            verts[i * 6 + 2] - verts[2],
+          ) > 7.5
+        ) {
+          for (let j = i; j < n; j++)
+            verts.copyWithin(j * 6, 6 * (i - 1), i * 6)
+          break
+        }
+      }
       geo.attributes.position.needsUpdate = true
     }
   })
   return {
     composer,
-    update(power, dt, firing, t) {
+    update(power, dt, firing, t, rolling = false) {
       if (quality.value === 'auto') {
         recovery = Math.max(0, recovery - dt)
         elapsed += dt
@@ -130,7 +144,7 @@ export function lighting(renderer, scene, camera, craft) {
         }
       }
       craft.updateWorldMatrix(true, false)
-      tails.forEach((f) => f(power, dt))
+      tails.forEach((f) => f(power, dt, rolling))
       exhaust.intensity = 2 + power * 6
       key.intensity = firing * 15
       bloom.strength = document.body.classList.contains('steady')

@@ -124,3 +124,71 @@ Preview bundle `index-CauaxNLU.js` in desktop Chrome. Changes are against the me
 | Overall experience | 9 | 8.5 | — | — |
 
 Astra did not report an overall score. The audio ratings are provisional. The scripted campaign completed in 816 seconds of active flight. The reviews found an input leak on resume, a target-cycle conflict in contested gates and isolated final reinforcements.
+
+### Round 6 · credits and contested gates
+
+Local preview `index-C5QNQfeT.js`. Fable reached The Twins. Neon measured 16.8 ms p95 through Helios and a scripted 898 seconds of active flight. Audio scores are provisional.
+
+| Category | Neon | Fable | Astra |
+| --- | ---: | ---: | ---: |
+| Performance | 9.5 | 9 | 9 |
+| Graphics | 9.5 | 9 | 9.5 |
+| Gameplay | 9 | 8.5 | 9 |
+| Level design and variety | 9 | 8.5 | 9 |
+| Enemy design and variety | 9 | 8.5 | 9 |
+| Campaign length and pacing | 8.5 | 8.5 | 8.5 |
+| HUD | 9 | 8.5 | 9 |
+| Menus | 9 | 8.5 | 9.5 |
+| Sound design | 8.5 | 8.5 | 9 |
+| Overall experience | 9 | 8.5 | 9 |
+
+### Round 7 · shipped v1.4.0
+
+Container `index-5F_FAUXr.js` at `f11b84b`. Fable's keyboard script reported 19m19s including one death. The Nightfall hunt stalled when a Weaver healed its leader. Neon checked ten rolls across 869 frames without loss of visibility. Reviewers highlighted wing trails at full boost, warning clarity and a short Helios fight. Audio scores are provisional.
+
+| Category | Neon | Fable | Astra |
+| --- | ---: | ---: | ---: |
+| Performance | 9.5 | 9 | 9 |
+| Graphics | 9.5 | 8.5 | 9.5 |
+| Gameplay | 9 | 8.5 | 9 |
+| Level design and variety | 9 | 9 | 9 |
+| Enemy design and variety | 9 | 8.5 | 9 |
+| Campaign length and pacing | 8.5 | 8 | 8.5 |
+| HUD | 9 | 8.5 | 9 |
+| Menus | 9 | 9 | 9 |
+| Sound design | 8.5 | 8 | 8.5 |
+| Overall experience | 9 | 8.5 | 9 |
+
+### Round 8 · rescue sequence and solid scenery
+
+Local preview `index-aWWrtdYF.js`. Fable assessed code and test logs only. Audio scores are provisional. The scripted campaign took 1,114 seconds. The initial suite failed on an intermittent transparent WebGL readback. The subsequent separate runs verified the remaining scenarios. Reviewers found that enemy fire could cross scenery, glancing contact lost momentum and gates could award a bonus before crossing.
+
+| Category | Neon | Fable | Astra |
+| --- | ---: | ---: | ---: |
+| Performance | 9 | 8.5 | 9 |
+| Graphics | 9 | 9 | 9.5 |
+| Gameplay | 8 | 8.5 | 9 |
+| Level design and variety | 8.5 | 9 | 9 |
+| Enemy design and variety | 8.5 | 8.5 | 9 |
+| Campaign length and pacing | 8.5 | 8.5 | 8.5 |
+| HUD | 9 | 8.5 | 9 |
+| Menus | 9 | 9 | 9.5 |
+| Sound design | 8.5 | 8.5 | 9 |
+| Overall experience | 8.5 | 8.5 | 9 |
+
+### Round 9 · cover, gate placement and flight pacing
+
+Local preview `index-BKDhxT-e.js` on the M4 Pro. The scripted flight took 870 seconds. All three reviewers found that a wall could absorb a shot before a closer target. The inner gate light blocked valid entries and a pilot could enter from behind. Audio findings are provisional.
+
+| Category | Neon | Fable | Astra |
+| --- | ---: | ---: | ---: |
+| Performance | 9 | 9 | 9 |
+| Graphics | 9 | 9 | 9.5 |
+| Gameplay | 8 | 9 | 9 |
+| Level design and variety | 8.5 | 9 | 9 |
+| Enemy design and variety | 8.5 | 8.5 | 9 |
+| Campaign length and pacing | 8.5 | 8.5 | 9 |
+| HUD | 8.5 | 8.5 | 9 |
+| Menus | 9 | 9 | 9.5 |
+| Sound design | 8.5 | 8.5 | 9 |
+| Overall experience | 8.5 | 9 | 9 |

@@ -194,6 +194,7 @@
         <div id="priority" hidden>◆</div>
         <div id="arrow">▲</div>
         <div id="reticle">·</div>
+        <div id="proximity" hidden>⚠ BREAK AWAY</div>
         <div id="danger" hidden></div>
         <div id="kill"></div>
         <div id="rollMeter"><small id="rollLabel"></small></div>
@@ -248,6 +249,10 @@
             ><input type="checkbox" id="steady" /> Reduce flashes and camera
             shake</label
           >
+          <label class="option"><input type="checkbox" id="capture" /> Capture mouse on click · Esc releases</label>
+          <label>Mouse sensitivity <output id="sensitivityValue"></output>
+            <input id="sensitivity" type="range" min="25" max="200" step="5" value="100" />
+          </label>
           <h3>Audio mix</h3>
           <label
             >Master volume <output id="level"></output
@@ -266,7 +271,7 @@
         </section>
         <section>
           <h3 id="bindings">Keyboard &amp; mouse</h3>
-          <article>WASD, arrows or right-drag · Steer</article>
+          <article>WASD, arrows or mouse · Steer</article>
           <article>Space or click · Fire &nbsp; R · Track target</article>
           <article>
             Shift · Boost &nbsp; C · Brake &nbsp; T · Next target &nbsp; G ·
@@ -288,7 +293,7 @@
       <details id="powerHelp">
         <summary>Power-ups and collection</summary>
         <p>
-          Fly within 95 m or roll to collect within 175 m. Unclaimed pickups
+          Fly within 68 m or roll to collect within 175 m. Unclaimed pickups
           fade after 7 seconds. Spare shield charge earns points.
         </p>
         <div id="powerLegend"></div>
@@ -341,7 +346,7 @@
       </details>
       <p>
         Recordings belong to their respective rights holders. Source links open
-        the original uploads. The opening film retains its original score.
+        the original uploads. Opening theme · “Quarter Signal” by Echofall.
       </p>
     </dialog>
     <script type="module" src="/main.js"></script>
