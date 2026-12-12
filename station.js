@@ -13,7 +13,7 @@ export function relay(parent) {
   station.userData.rotor = wheel
   const alloy = (color, metalness = 0.52, roughness = 0.37, map = null) =>
     new T.MeshStandardMaterial({ color, metalness, roughness, map })
-  const white = alloy(0xe5e2d8, 0.25, 0.48, panels),
+  const white = alloy(0xd5d3ca, 0.22, 0.63, panels),
     graphite = alloy(0x323740),
     steel = alloy(0x9199a4, 0.71),
     brass = alloy(0xd29142, 0.57),

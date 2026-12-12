@@ -1,7 +1,7 @@
 import filmUrl from './media/port-mercy.mp4?url'
 
 // Watch state belongs to this cut. Old installations used a generic flag.
-export const filmKey = 'echo-intro-port-mercy'
+export const filmKey = 'echo-intro-port-mercy-14'
 // The movie has its own stereo score. Keep the game bus silent during playback.
 export function opening(audio, done) {
   const panel = document.querySelector('#cinematic')

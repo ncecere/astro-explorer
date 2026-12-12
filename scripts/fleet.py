@@ -164,3 +164,49 @@ for i in range(3):
    box((side*.85,-1.5-.38*j,4.14+j*1.13),(.44,.23,.18),black,.018,(.21,0,0))
    box((side*.85,-1.63-.38*j,4.14+j*1.13),(.32,.05,.088),light if not j%3 else bronze,.012)
  export('fin'+str(i))
+
+# Support vessel with two hollow induction wheels, a vertical folding foil
+# interceptor, and a heavy carrier with twin booms around an open nose.
+for name in ['weaver','phantom','lancer']:
+ long=name=='lancer'
+ hull(0,0,[(-4 if long else -3,.33,.49),(-1.2,1.55,1.15),(1,1.29,1.41),(3,.65,.61)],metal)
+ hull(0,.69,[(-2.67,.29,.28),(-.5,1.02,1),(1.6,.86,.83),(2.52,.32,.31)],tint)
+ hull(0,1.08,[(-2.13,.1,.14),(-.55,.62,.62),(.7,.45,.43)],glass)
+ turbine(0,-2.77,0,.79)
+ for s in [-1,1]:
+  def panel(points,d,m):
+   wing([(x*s,y,z) for x,y,z in points][::s],d,m,.045)
+  if name=='weaver':
+   panel([(.65,-1.4,0),(2.64,-.84,.15),(2.88,1.92,.15),(1,2.54,0)],.63,ivory)
+   for j in range(12):
+    a=j*pi/6
+    for y,r,w,h,m in [(0,3,.96,1.62,black),(-.62,3.1,.74,.64,tint),(-1,3.1,.37,.19,ivory),(-1.12,2.72,.15,.21,light)]:
+     box((4.7*s+r*sin(a),y,r*cos(a)),(r*.53,h,w),m,.055,(0,a,0))
+   for j in range(3):
+    a=j*2*pi/3
+    conduit([(4.7*s,0,0),(4.7*s+2.8*sin(a),0,2.8*cos(a))],.16,bronze)
+   turbine(s*4.7,-.65,0,.95)
+  elif name=='phantom':
+   for d in [-1,1]:
+    def sail(points,mat,width):
+     plate3([(s*x,y,d*z) for x,y,z in points],(.32*s*width,0,0),mat,.04)
+    sail([(1,-1.5,.4),(3.4,-3.8,6.65),(2.3,1.82,4.02),(1,2.5,.42)],metal,1.7)
+    sail([(1.34,-1.4,.6),(3.66,-3.57,6.46),(2.54,.44,4.28),(1.56,1.6,1)],tint,1)
+    conduit([(1.14*s,-1.54,.4*d),(3.5*s,-3.88,6.68*d)],.104,light)
+    for j in range(3):
+     conduit([(s*(1.45+.22*j),-1.55-j*.2,d*(1.12+.58*j)),(s*(1.33+.22*j),.97-j*.2,d*(1.08+.58*j))],.13,bronze)
+   turbine(s*1.56,-1.8,0,.72)
+  else:
+   panel([(.61,-2,.1),(4.38,-.94,.3),(5.62,2.76,.11),(.98,1.9,.1)],.87,black)
+   panel([(1.05,-1.65,.57),(4.25,-.73,.76),(5.3,2.33,.62),(1.04,1.77,.61)],.3,ivory)
+   x=s*3.9
+   hull(x,0,[(-7.62,.37,.35),(-5,.83,.85),(-1.7,1.46,1.26),(2.82,1.18,1.25),(4,.83,.85)],tint)
+   hull(x,.75,[(-5,.24,.18),(-1.88,.98,.81),(2.4,.87,.78),(3.6,.38,.19)],metal)
+   for j in range(6):
+    box((x,-2.14+j*.55,1.54),(1.29,.28,.18),ivory if j%3 else bronze,.035)
+   turbine(x,-7.39,0,.63)
+   conduit([(s*3.2,-5,.54),(s*2.6,-2,.62),(s*2.61,2.22,.69)],.11,light)
+   panel([(4.33,-1.1,.3),(7.38,1.7,1.72),(6.42,3.13,1.42),(4.15,2.74,.28)],.48,metal)
+   panel([(4.81,-.48,.73),(7.16,1.76,2),(5.23,1.42,1.2)],.18,tint)
+  for j in range(4):box((s*1.26,-1.05+j*.45,.81),(.45,.23,.27),bronze,.026)
+ export(name)

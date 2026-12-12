@@ -64,7 +64,7 @@ try {
       return row
     }
   })
-  await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy', 'seen'))
+  await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy-14', 'seen'))
   await p.goto(process.env.URL || 'http://127.0.0.1:5173/')
   await p.waitForSelector('#play:enabled')
   console.log(

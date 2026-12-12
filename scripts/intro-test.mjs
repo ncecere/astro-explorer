@@ -5,7 +5,7 @@ try {
   const p = await browser.newPage()
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.addInitScript(() => localStorage.setItem('echo-intro', 'seen'))
+  await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy', 'seen'))
   await p.goto(process.env.URL || 'http://127.0.0.1:5173')
   await p.waitForSelector('#play:enabled')
   assert.equal(
@@ -45,10 +45,18 @@ try {
   await p.waitForSelector('#countdown')
   await p.keyboard.press('Escape')
   await p.click('#return')
-  await p.click('#replay')
+  assert.ok(await p.isVisible('dialog[open]'))
+  await p.click('#return')
+  await p.getByRole('button', { name: 'Watch intro' }).click()
   await p.waitForSelector('#cinematic')
   await p.keyboard.press('Escape')
   await p.waitForSelector('#title')
+  await p.reload()
+  await p.getByRole('button', { name: 'Watch intro' }).press('Enter')
+  await p.waitForFunction(() => document.querySelector('video').currentTime > 0.2)
+  await video.evaluate(v => {v.currentTime = v.duration - .45})
+  await p.waitForSelector('#title')
+  assert.equal(await p.isVisible('#countdown'), false)
   await p.click('#play')
   await p.waitForSelector('#countdown', { timeout: 1400 })
   await p.route('**/*.mp4*', (route) =>
@@ -56,7 +64,7 @@ try {
       ? route.continue()
       : route.abort(),
   )
-  await p.evaluate(() => localStorage.removeItem('echo-intro-port-mercy'))
+  await p.evaluate(() => localStorage.removeItem('echo-intro-port-mercy-14'))
   await p.reload()
   await p.click('#play')
   await p.waitForSelector('#countdown', { timeout: 4000 })

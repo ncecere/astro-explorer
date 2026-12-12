@@ -122,8 +122,23 @@ for bar, k in enumerate([40, 36, 43, 38, 33, 36, 35, 35, 40, 36, 43, 38, 33, 36,
                 0.078,
                 0.3 * (-1) ** i,
             )
-for i, k in enumerate([64, 71, 74, 76, 79, 78, 74, 71, 72, 76, 74, 67, 71, 76]):
-    note(27.25 + i, k, 1.36, 0.16, "hero", (-1) ** i * 0.12)
+# Echo the cabinet's four notes as a brass call, then answer in stereo on launch.
+for i, k in enumerate([52, 59, 62, 64]):
+    note(23.25 + i * 0.75, k, 1.28, 0.11, "hero", -0.19)
+for i in range(12):
+    t = tline(0.24)
+    add(25.75+i*0.125, filt(noise(t), 3200)*np.exp(-26*t), 0.035+i*0.013, (-1)**i*0.22)
+for bar, phrase in enumerate([
+    [64, 71, 74, 76], [79, 78, 76, 72], [71, 74, 79, 83],
+    [81, 78, 74, 69], [72, 76, 79, 81], [79, 76, 72, 67],
+    [71, 74, 76, 83],
+]):
+    for i, k in enumerate(phrase):
+        at = 27.25 + bar*2 + [0, 0.75, 1, 1.5][i]
+        note(at, k, 0.85 if i == 0 else 0.49, 0.127, "hero", -0.16)
+        note(at+0.023, k-12, 0.68, 0.113, "hero", 0.18)
+note(41.25, 76, 1.72, 0.14, "hero")
+chord(41.25, 40, 1.75, 0.11)
 sweep(9.52, 2.7, True, 0.47)
 sweep(16.36, 2.43, False, 0.49)
 for at in [17.45, 18.06, 19.54, 21.21]:

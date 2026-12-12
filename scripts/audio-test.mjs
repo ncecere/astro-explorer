@@ -7,6 +7,14 @@ const browser = await chromium.launch({
 try {
   const p = await browser.newPage()
   await p.addInitScript(() => {
+    // A stuck title sequencer repeats the first chord every half second.
+    const voice = OscillatorNode.prototype.start
+    window.bassNotes = []
+    OscillatorNode.prototype.start = function (...args) {
+      if (this.type === 'sine' && this.frequency.value < 70)
+        window.bassNotes.push(this.frequency.value)
+      return voice.apply(this, args)
+    }
     const start = AudioBufferSourceNode.prototype.start
     window.played = []
     AudioBufferSourceNode.prototype.start = function (...args) {
@@ -27,8 +35,16 @@ try {
       return connect.call(this, dest, ...args)
     }
   })
-  await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy', 'seen'))
+  await p.addInitScript(() =>
+    localStorage.setItem('echo-intro-port-mercy-14', 'seen'),
+  )
+  await p.addInitScript(() => localStorage.setItem('echo-pack', 'off'))
   await p.goto(process.env.URL || 'http://127.0.0.1:5173/')
+  await p.waitForSelector('#play:enabled')
+  await p.keyboard.press('k')
+  await p.waitForFunction(() => new Set(window.bassNotes).size >= 2, null, {
+    timeout: 8000,
+  })
   await p.click('#play')
   await p.waitForSelector('body[data-phase=play]', { state: 'attached' })
   await p.waitForFunction(() => window.peak?.() > 0.01)

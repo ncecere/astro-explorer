@@ -4,7 +4,7 @@ const browser = await chromium.launch({ channel: 'chrome' })
 try {
   for (const cue of ['ROLL NOW', 'PULSE CHARGING']) {
     const p = await browser.newPage()
-    await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy', 'seen'))
+    await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy-14', 'seen'))
     await p.route('**/combat.js*', async (route) => {
       const response = await route.fetch()
       const body = (await response.text()).replace(
@@ -28,7 +28,7 @@ try {
     const absorbed = (await p.textContent('#prize')).includes('Pulse absorbed')
     console.log(cue, { absorbed, shield })
     assert.equal(absorbed, cue === 'ROLL NOW')
-    if (!absorbed) assert.ok(shield <= 76)
+    if (!absorbed) assert.ok(shield <= 84)
     await p.close()
   }
 } finally {

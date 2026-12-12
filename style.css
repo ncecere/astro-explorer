@@ -240,7 +240,7 @@ kbd {
   top: calc(4% + 93px);
   max-width: 90%;
   width: max-content;
-  background: #061021cf;
+  background: #061021f2;
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 14px 22px;
@@ -492,6 +492,26 @@ header {
 #actions {
   margin-left: auto;
 }
+#replay {
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 650;
+  border-color: #85dcec85;
+}
+#replay svg {
+  width: 15px;
+  fill: var(--ice);
+  stroke: var(--ice);
+}
+#replay span {
+  color: var(--ice);
+  font: 12px ui-monospace, monospace;
+  padding-left: 10px;
+  border-left: 1px solid #abdaea55;
+}
+@media (max-width: 360px) {
+  #replay span { display:none }
+}
 body[data-phase='title'] main {
   background:
     linear-gradient(90deg, #030615ed, #06071a9c 33%, transparent 69%),
@@ -637,11 +657,16 @@ dialog button {
   padding: 0 20px;
   width: 100%;
 }
-#volume {
+.channels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+dialog input[type=range] {
   accent-color: var(--ice);
   pointer-events: auto;
 }
-#level {
+dialog output {
   float: right;
 }
 body:is([data-phase='upgrade'], [data-phase='countdown']) main {
@@ -974,9 +999,17 @@ body[data-phase='intro'] main {
   outline-offset: 4px;
   box-shadow: 0 0 18px #46cef855;
 }
-.gamepad #choices kbd { visibility: hidden }
-.gamepad #choices button:focus kbd { visibility: visible; font-size: 0 }
-.gamepad #choices button:focus kbd::after { content: "A / ×"; font-size: 12px }
+.gamepad #choices kbd {
+  visibility: hidden;
+}
+.gamepad #choices button:focus kbd {
+  visibility: visible;
+  font-size: 0;
+}
+.gamepad #choices button:focus kbd::after {
+  content: 'A / ×';
+  font-size: 12px;
+}
 
 #musicFiles {
   margin-top: 12px;
@@ -984,11 +1017,268 @@ body[data-phase='intro'] main {
   font-size: 14px;
   line-height: 1.5;
 }
-#musicFiles summary { cursor: pointer }
-#musicFiles small, #songs { display: block; margin-top: 8px; max-width: 100% }
+#musicFiles summary {
+  cursor: pointer;
+}
+#musicFiles small,
+#songs {
+  display: block;
+  margin-top: 8px;
+  max-width: 100%;
+}
 
 #buildVersion {
   font: 12px monospace;
   color: #a5bbce;
   letter-spacing: 0;
+}
+
+/* A solid dark edge survives both the bright disc and the Helios flare. */
+.arcade #reticle {
+  width: 42px;
+  height: 30px;
+  border-width: 2px;
+  line-height: 25px;
+  font-size: 27px;
+  text-shadow: 0 1px 2px #020917;
+  filter: drop-shadow(1px 0 0 #041120) drop-shadow(-1px 0 0 #041120)
+    drop-shadow(0 1px 1px #041120);
+}
+.arcade #reticle::after,
+.arcade #reticle::before {
+  position: absolute;
+  content: '';
+  width: 2px;
+  height: 6px;
+  left: calc(50% - 1px);
+  background: currentColor;
+}
+.arcade #reticle::before {
+  top: -2px;
+}
+.arcade #reticle::after {
+  bottom: -2px;
+}
+
+/* Keep the focus, flight readouts and selection controls inside the viewport. */
+.arcade #target:not(.beside) :is(#range, #targetHP) {
+  left: calc(50% + var(--label-offset, 0px));
+}
+#choices button {
+  position: relative;
+  height: 184px;
+  padding: 18px 19px;
+  gap: 10px;
+}
+#choices svg {
+  position: absolute;
+  right: 18px;
+  top: 17px;
+  width: 24px;
+  color: var(--ice);
+  stroke-width: 1.7;
+}
+#choices kbd {
+  height: 25px;
+  min-width: 26px;
+  text-align: center;
+  line-height: 21px;
+}
+#choices button:focus {
+  border-color: #95edff;
+  background: #133852f0;
+}
+#choices small {
+  letter-spacing: 1px;
+  font-size: 12px;
+}
+#loadout {
+  white-space: normal;
+}
+#buildVersion {
+  display: inline-block;
+  margin-left: 8px;
+}
+dialog {
+  max-height: 94dvh;
+  scrollbar-color: #387491 #09152b;
+}
+dialog :is(input, button, summary, select) {
+  scroll-margin: 16px;
+}
+.gamepad summary:focus,
+button:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 3px;
+}
+#hangar,
+#result {
+  max-height: 92dvh;
+  overflow: auto;
+  top: 50%;
+  pointer-events: auto;
+  scrollbar-width: thin;
+}
+#hangar {
+  padding: 8px 12px 14px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #030b19b3 30%,
+    #030b19b3 70%,
+    transparent
+  );
+}
+#result small {
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+#keys {
+  padding: 6px 9px;
+  background: #031127b8;
+  border-radius: 8px;
+  gap: clamp(8px, 1.3vw, 20px);
+}
+#remaining,
+#rollLabel,
+#hull small,
+#shieldValue,
+#bearing {
+  font-size: clamp(11px, 0.84vw, 15px);
+}
+#warning:not(:empty),
+#kill:not(:empty) {
+  padding: 5px 10px;
+  border-radius: 5px;
+  background: #0b1022dd;
+  white-space: nowrap;
+}
+@media (max-height: 540px) {
+  #hangar h2,
+  #result h2 {
+    font-size: 25px;
+    margin: 5px 0;
+  }
+  #choices {
+    margin-top: 12px;
+  }
+  #choices button {
+    padding: 12px;
+    height: 154px;
+    gap: 6px;
+  }
+  #choices strong {
+    font-size: 16px;
+  }
+  #choices svg {
+    top: 11px;
+    right: 13px;
+    width: 19px;
+  }
+  #loadout {
+    margin: 9px auto 0;
+  }
+  #result {
+    padding: 14px 20px;
+  }
+  #summary {
+    gap: 7px;
+  }
+  #result button,
+  #result .primary {
+    margin-top: 6px;
+    height: 36px;
+  }
+  body:is([data-phase='upgrade'], [data-phase='end']) #brand {
+    visibility: hidden;
+  }
+}
+@media (max-width: 1050px) {
+  #keys {
+    font-size: 11px;
+    gap: 8px;
+  }
+  #keys span {
+    gap: 3px;
+  }
+  #keys kbd {
+    padding: 3px 4px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 860px) {
+  #keys {
+    bottom: 0;
+  }
+  #keys span:not(#lockKey) {
+    display: none;
+  }
+  #keys:not(:has(#lockKey:not([hidden]))) {
+    display: none;
+  }
+  .arcade #buff {
+    white-space: normal;
+  }
+}
+@media (max-width: 570px) {
+  #keys {
+    bottom: 65px;
+  }
+  #choices {
+    flex-direction: column;
+    gap: 10px;
+  }
+  #choices button {
+    min-height: 120px;
+    height: auto;
+    gap: 6px;
+    padding: 12px;
+  }
+  #choices svg {
+    top: 12px;
+    right: 10px;
+    width: 20px;
+  }
+  #choices small {
+    position: absolute;
+    right: 44px;
+    top: 14px;
+  }
+  #hangar,
+  #result {
+    max-height: 80dvh;
+    top: 55%;
+  }
+  .arcade #target.beside :is(#range, #targetHP) {
+    left: calc(50% + var(--label-offset, 0px));
+    top: 52px;
+  }
+  .arcade #target.beside #targetHP {
+    top: 74px;
+  }
+}
+#hull.critical small,
+#hull.critical b {
+  color: #ffae91;
+}
+#hull.critical #health {
+  background: #ff7756;
+  box-shadow: 0 0 11px #ff704d77;
+}
+
+.arcade #arrow {
+  font-size: clamp(19px, 2.4vh, 27px);
+  text-shadow: 0 1px 3px #000, 0 0 8px #000;
+  -webkit-text-stroke: 1px #300c1c;
+}
+.arcade #target.gate {color: #88f7ff}
+.arcade #target.gate :is(i, #targetHP) {visibility: hidden}
+
+#priority {
+  position:absolute;
+  transform:translate(-50%,-50%);
+  color:#ffdb81;
+  font-size:21px;
+  text-shadow:0 1px 4px #000;
+  -webkit-text-stroke:1px #472407;
 }

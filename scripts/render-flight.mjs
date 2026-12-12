@@ -46,8 +46,8 @@ try {
     .map(Number)
   for (const i of frames.length
     ? frames
-    : Array.from({ length: arcade ? 360 : 928 }, (_, i) => i)) {
-    const jpg = await p.evaluate((i) => window.frameAt(i / 32), i)
+    : Array.from({ length: arcade ? 675 : 1740 }, (_, i) => i)) {
+    const jpg = await p.evaluate((i) => window.frameAt(i / 60), i)
     await writeFile(
       out + '/f' + String(i).padStart(4, '0') + '.jpg',
       Buffer.from(jpg.split(',')[1], 'base64'),

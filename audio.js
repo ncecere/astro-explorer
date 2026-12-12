@@ -1,9 +1,21 @@
+import { localScore } from './local-score.js'
+const regional = ['pursuit', 'ember', 'ice', 'jade', 'night', 'sun']
+const scores = import.meta.glob('./media/*.mp3', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+import bossUrl from './media/overload.mp3?url'
 import shotUrl from './media/shot.wav?url'
 import { playlist } from './playlist.js'
 // One transport for the score, engine and signal returns.
 export function soundtrack(button) {
-  const local = playlist()
-  let ctx,
+  const pack = localScore()
+  const local = playlist(pack)
+  const media = { overload: bossUrl, shot: shotUrl }
+  let scoreBus,
+    effects,
+    ctx,
     mix,
     drive,
     motor,
@@ -17,8 +29,11 @@ export function soundtrack(button) {
   slider.value = localStorage.getItem('echo-volume') ?? '32'
   let paused = false
   let volume = Number(slider.value) / 100
-  const display = () =>
-    (document.getElementById('level').textContent = slider.value + '%')
+  function setLevel(input, output) {
+    output.value = input.value + '%'
+    input.style.setProperty('--val', output.value)
+  }
+  const display = () => setLevel(slider, document.getElementById('level'))
   display()
   slider.oninput = () => {
     volume = Number(slider.value) / 100
@@ -28,6 +43,27 @@ export function soundtrack(button) {
     if (ctx)
       mix.gain.setTargetAtTime(paused ? 0 : volume, ctx.currentTime, 0.06)
   }
+  function channel(id) {
+    const input = document.getElementById(id)
+    const output = document.getElementById(id + 'Level')
+    input.value = localStorage.getItem('echo-' + id) ?? '100'
+    setLevel(input, output)
+    input.oninput = () => {
+      localStorage.setItem('echo-' + id, input.value)
+      setLevel(input, output)
+      if (ctx)
+        bus.gain.setTargetAtTime(input.value / 100, ctx.currentTime, 0.04)
+    }
+    let bus
+    return () => {
+      bus = ctx.createGain()
+      bus.gain.value = input.value / 100
+      bus.connect(mix)
+      return bus
+    }
+  }
+  const musicChannel = channel('music'),
+    effectsChannel = channel('effects')
   let muted = localStorage.getItem('echo-mute') === 'yes'
   const paint = () => {
     document.getElementById('mute').style.display = muted ? '' : 'none'
@@ -45,6 +81,7 @@ export function soundtrack(button) {
     attack = 0.022,
     type = 'sine',
     pan = 0,
+    destination = scoreBus,
   ) {
     if (!ctx || muted) return
     const voice = ctx.createOscillator(),
@@ -53,7 +90,7 @@ export function soundtrack(button) {
     voice.type = type
     voice.frequency.value = hz
     p.pan.value = pan
-    voice.connect(env).connect(p).connect(mix)
+    voice.connect(env).connect(p).connect(destination)
     env.gain.setValueAtTime(0, at)
     env.gain.linearRampToValueAtTime(level, at + attack)
     env.gain.exponentialRampToValueAtTime(0.0001, at + length)
@@ -96,6 +133,7 @@ export function soundtrack(button) {
         note(f * 2.006, 1.3, 0.016, next)
         note(f, 3, 0.025, next + 0.56, 0.06, 'sine', 0.56)
       }
+      step++
       next += 0.47
     }
   }
@@ -107,7 +145,6 @@ export function soundtrack(button) {
     'boost',
     'swoop',
     'alarm',
-    'pursuit',
     'overload',
   ]
   let current = '',
@@ -122,8 +159,65 @@ export function soundtrack(button) {
     src.playbackRate.value = rate
     amp.gain.value = volume
     stereo.pan.value = pan
-    src.connect(amp).connect(stereo).connect(mix)
+    src.connect(amp).connect(stereo).connect(effects)
     src.start()
+  }
+  // Keep cues short and leave space for threat information during rapid fire.
+  let nextWarning = 0,
+    nextHit = 0,
+    nextPass = 0
+  function signal(event, pan = 0, kind = 0) {
+    if (!ctx || muted || paused) return
+    const now = ctx.currentTime
+    const ping = (frequency, duration, level, delay = 0, type = 'sine') =>
+      note(frequency, duration, level, now + delay, 0.004, type, pan, effects)
+    if (event === 'hit' || event === 'precision') {
+      if (now < nextHit) return
+      nextHit = now + 0.105
+      ping(810, 0.057, 0.047, 0, 'triangle')
+      if (event === 'precision') ping(1620, 0.085, 0.047, 0.016)
+    } else if (event === 'pass') {
+      if (now < nextPass) return
+      nextPass = now + 0.32
+      effect('swoop', 0.14, 2.2, pan)
+    } else if (event === 'pickup') {
+      const motifs = [
+        [440, 660, 880, 1320],
+        [523, 659, 784],
+        [988, 740, 494],
+        [659, 988, 659, 988],
+        [880, 659, 440, 330],
+        [784, 988, 1175, 1568],
+      ]
+      motifs[kind].forEach((n, i) =>
+        ping(
+          n,
+          0.24,
+          0.08,
+          i * (kind === 4 ? 0.09 : 0.053),
+          kind === 0 || kind === 3 ? 'triangle' : 'sine',
+        ),
+      )
+    } else if (event === 'repair') {
+      ping(330, 0.14, 0.05)
+      ping(495, 0.16, 0.04, 0.09)
+    } else if (event === 'blink') {
+      ping(1175, 0.08, 0.038, 0, 'triangle')
+      ping(294, 0.18, 0.05, 0.04)
+    } else if (event === 'warning' || event === 'critical') {
+      if (event === 'warning' && now < nextWarning) return
+      nextWarning = now + 0.48
+      const gain = scoreBus.gain
+      gain.cancelScheduledValues(now)
+      gain.setTargetAtTime(0.49, now, 0.028)
+      gain.setTargetAtTime(1, now + 0.64, 0.21)
+      const tones = event === 'warning' ? [440, 554, 659] : [494, 370, 247]
+      tones.forEach((n, i) => ping(n, 0.21, 0.128, i * 0.137, 'triangle'))
+    } else if (event === 'clear') {
+      ;[330, 494, 659, 740, 988].forEach((n, i) =>
+        ping(n, 0.55, 0.095, i * 0.068, 'triangle'),
+      )
+    }
   }
   // Keep only one decoded local track, even during a long campaign.
   let selected = '',
@@ -147,6 +241,27 @@ export function soundtrack(button) {
     }
     return decoded ? selected : ''
   }
+  // Retain one region alongside the shared boss score. A fading source
+  // holds its own buffer until the end of its crossfade.
+  let wanted = ''
+  async function requestRegion(name) {
+    if (!ctx || muted || wanted === name) return
+    wanted = name
+    for (const key of regional) if (key !== name) samples.delete(key)
+    try {
+      const response = await fetch(scores['./media/' + name + '.mp3'])
+      if (!response.ok) throw new Error(response.statusText)
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+      if (wanted === name) samples.set(name, buffer)
+    } catch (error) {
+      if (wanted === name) {
+        console.warn('Regional score unavailable', name, error)
+        setTimeout(() => {
+          if (wanted === name) wanted = ''
+        }, 10000)
+      }
+    }
+  }
   function cue(name) {
     if (name === current || !ctx) return
     const buffer = name === selected ? decoded : samples.get(name)
@@ -164,11 +279,11 @@ export function soundtrack(button) {
       gain = ctx.createGain()
     src.buffer = buffer
     src.loop = true
-    src.connect(gain).connect(mix)
+    src.connect(gain).connect(scoreBus)
     gain.gain.value = 0
     gain.gain.setValueAtTime(0, ctx.currentTime)
     gain.gain.linearRampToValueAtTime(
-      name === selected ? 0.38 : 0.58,
+      name === selected ? 0.38 : 0.68,
       ctx.currentTime + 2.5,
     )
     src.start()
@@ -180,9 +295,8 @@ export function soundtrack(button) {
       ctx = new AudioContext()
       files.forEach(async (name) => {
         try {
-          const type = ['pursuit', 'overload'].includes(name) ? 'mp3' : 'wav'
           const response = await fetch(
-            name === 'shot' ? shotUrl : './audio/' + name + '.' + type,
+            media[name] || './audio/' + name + '.wav',
           )
           samples.set(
             name,
@@ -195,9 +309,12 @@ export function soundtrack(button) {
       mix = ctx.createGain()
       mix.gain.value = paused ? 0 : volume
       mix.connect(ctx.createDynamicsCompressor()).connect(ctx.destination)
+      scoreBus = ctx.createGain()
+      scoreBus.connect(musicChannel())
+      effects = effectsChannel()
       drive = ctx.createGain()
       drive.gain.value = 0.025
-      drive.connect(mix)
+      drive.connect(effects)
       motor = ctx.createOscillator()
       motor.type = 'triangle'
       motor.frequency.value = 52
@@ -230,7 +347,10 @@ export function soundtrack(button) {
         ctx.currentTime,
         0.035,
       )
-    note(392, 1.7)
+    effectNote(392, 1.7)
+  }
+  function effectNote(hz, length, level) {
+    note(hz, length, level, ctx?.currentTime, 0.022, 'sine', 0, effects)
   }
   button.onclick = toggle
   window.addEventListener('pointerdown', (e) => {
@@ -241,10 +361,12 @@ export function soundtrack(button) {
   })
   return {
     start,
-    note,
+    signal,
+    note: effectNote,
     toggle,
     pause(on) {
       paused = on
+      pack.pause(on)
       if (ctx)
         mix.gain.setTargetAtTime(
           muted || paused ? 0 : volume,
@@ -266,13 +388,31 @@ export function soundtrack(button) {
         decoded = null
       }
       const custom = localCue(track)
-      cue(custom || (fighting ? (boss ? 'overload' : 'pursuit') : ''))
-      action = fighting || !!custom
+      const region = regional[sector]
+      const index =
+        phase === 'title'
+          ? 0
+          : fighting || phase === 'play'
+            ? boss
+              ? 7
+              : sector + 1
+            : -1
+      const streaming =
+        ctx &&
+        !paused &&
+        pack.update(ctx, scoreBus, custom || muted ? -1 : index, sector)
+      if (fighting && !boss && !custom && !streaming) requestRegion(region)
+      cue(
+        streaming
+          ? ''
+          : custom || (fighting ? (boss ? 'overload' : region) : ''),
+      )
+      action = fighting || !!custom || !!streaming
       if (power > 0.55 && !boosting) effect('boost', 0.37)
       boosting = power > 0.55
       chapter = sector % 3
       if (!ctx || muted) return
-      drive.gain.setTargetAtTime(0.021 + 0.18 * power, ctx.currentTime, 0.12)
+      drive.gain.setTargetAtTime(0.018 + 0.125 * power, ctx.currentTime, 0.12)
       cutoff.frequency.setTargetAtTime(
         210 + power * 2200,
         ctx.currentTime,

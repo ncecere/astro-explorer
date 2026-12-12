@@ -7,7 +7,7 @@ try {
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
   await p.addInitScript(() => {
-    localStorage.setItem('echo-intro-port-mercy', 'seen')
+    localStorage.setItem('echo-intro-port-mercy-14', 'seen')
     const start = AudioBufferSourceNode.prototype.start
     window.loops = []
     AudioBufferSourceNode.prototype.start = function (...args) {
@@ -15,6 +15,7 @@ try {
       return start.apply(this, args)
     }
   })
+  await p.addInitScript(() => localStorage.setItem('echo-pack', 'off'))
   await p.goto(process.env.URL || 'http://127.0.0.1:5173')
   await p.click('#help')
   await p.click('#musicFiles summary')

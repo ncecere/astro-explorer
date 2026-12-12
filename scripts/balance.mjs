@@ -7,7 +7,7 @@ try {
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
   await p.addInitScript(() => {
-    localStorage.setItem('echo-intro-port-mercy', 'seen')
+    localStorage.setItem('echo-intro-port-mercy-14', 'seen')
     localStorage.setItem('echo-mute', 'yes')
   })
   await p.route('**/main.js*', async (route) => {
@@ -28,7 +28,7 @@ try {
   await p.goto('http://127.0.0.1:5173')
   await p.waitForSelector('#play:enabled')
   const results = await p.evaluate(
-    async ([daily, rhythm]) => {
+    async ([daily, rhythm, zigzag]) => {
       const outcomes = []
       const press = (code, down = true) =>
         dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }))
@@ -47,8 +47,12 @@ try {
         window.testPilot = () => {
           ticks++
           if (!daily) {
-            if (rhythm) press('KeyR', ticks % 150 < 87)
-            if (ticks % (rhythm ? 60 : 10) === 0) tap('KeyQ')
+            if (zigzag) {
+              press('KeyA', ticks % 10 < 5)
+              press('KeyD', ticks % 10 >= 5)
+              press('KeyR', ticks % 150 < 75)
+            } else if (rhythm) press('KeyR', ticks % 150 < 87)
+            if (ticks % (rhythm || zigzag ? 60 : 10) === 0) tap('KeyQ')
             return
           }
           if (ticks % 3 !== 0) return
@@ -89,7 +93,11 @@ try {
       }
       return outcomes
     },
-    [process.env.DAILY === '1', process.env.RHYTHM === '1'],
+    [
+      process.env.DAILY === '1',
+      process.env.RHYTHM === '1',
+      process.env.ZIGZAG === '1',
+    ],
   )
   console.table(results)
   assert.deepEqual(errors, [])

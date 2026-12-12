@@ -11,7 +11,11 @@ for (const name of [
   'wraith',
   'hornet',
   'skiff',
+  'weaver',
+  'phantom',
+  'lancer',
 ]) {
+  if (process.argv.length > 2 && !process.argv.slice(2).includes(name)) continue
   const path = (process.env.ECHOFALL_MODELS || 'models') + '/' + name
   execFileSync('node_modules/.bin/gltfpack', [
     '-i',

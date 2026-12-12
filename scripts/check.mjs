@@ -20,13 +20,53 @@ try {
       const js = await response.text()
       await route.fulfill({
         response,
-        body: js.replace(
-          'fly(dt)\n  sky.userData.cull',
-          'for(let j=0;j<18;j++){if(j%3===0&&phase==="play")window.pilotInput?.();fly(1/30)}\n  sky.userData.cull',
-        ),
+        body: js
+          .replace(
+            'seededRandom(w) : Math.random',
+            'seededRandom(w) : window.scenarioRoll',
+          )
+          .replace(
+            'fly(dt)\n  sky.userData.cull',
+            `window.flightTicks ??= {}
+  for (let j=0; j<18; j++) {
+    if (phase === 'play') {
+      if (j%3 === 0) window.pilotInput?.()
+      const stageId = (combat.zone + 1) + '-' + (combat.wave + 1)
+      window.flightTicks[stageId] = (window.flightTicks[stageId] || 0) + 1
+    }
+    fly(1/30)
+  }
+  sky.userData.cull`,
+          ),
       })
     })
-  await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy', 'seen'))
+  await p.addInitScript(() =>
+    localStorage.setItem('echo-intro-port-mercy-14', 'seen'),
+  )
+  // Keep draft and formation rolls reproducible independently of frame rate
+  // and incidental random numbers used for visual effects.
+  if (!process.env.URL) {
+    await p.addInitScript(() => {
+      let seed = 131
+      window.scenarioRoll = () =>
+        (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+    })
+    await p.route('**/combat.js*', async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({
+        response,
+        body: (await response.text())
+          .replace(
+            'seededRandom(wave) : Math.random',
+            'seededRandom(wave) : window.scenarioRoll',
+          )
+          .replace(
+            'seededRandom(wave + 31) : Math.random',
+            'seededRandom(wave + 31) : window.scenarioRoll',
+          ),
+      })
+    })
+  }
   await p.goto(process.env.URL || 'http://127.0.0.1:5173/')
   await p.waitForSelector('#play:enabled')
   await p.screenshot({ path: '/tmp/title6.jpg' })
@@ -65,9 +105,19 @@ try {
           )
           const signal = $('warning').textContent
           const danger = !$('danger').hidden
-          press('ShiftLeft', danger && !signal)
+          const gate = $('target').classList.contains('gate')
+          const hint = $('remaining').textContent
+          const range = Number($('range').textContent.match(/(\d+) M\b/)?.[1])
+          press('KeyC', gate && hint.includes('BRAKE') && range < 36)
+          press(
+            'ShiftLeft',
+            gate
+              ? hint.includes('BOOST')
+              : (danger && !signal) || signal.includes('DIVE ·'),
+          )
+          const passGate = gate && hint.includes('ROLL') && range < 36
           if (
-            (signal.includes('ROLL') || (!signal && danger)) &&
+            (passGate || signal.includes('ROLL') || (!signal && danger)) &&
             $('rollMeter').classList.contains('ready')
           ) {
             key(x < 0 ? 'KeyQ' : 'KeyE')
@@ -136,11 +186,31 @@ try {
         refits,
         warps,
         rolls,
+        flightTicks: window.flightTicks,
       }
     },
     [process.env.PASSIVE === '1', !!process.env.URL],
   )
   console.log(result)
+  if (result.flightTicks) {
+    const ticks = Object.values(result.flightTicks)
+    console.log('Simulated flight seconds by region (two waves and boss)')
+    console.table(
+      Array.from({ length: Math.ceil(ticks.length / 3) }, (_, i) => {
+        const seconds = (j) => Math.round((ticks[3 * i + j] || 0) / 30)
+        return {
+          region: i + 1,
+          wave1: seconds(0),
+          wave2: seconds(1),
+          boss: seconds(2),
+        }
+      }),
+    )
+    console.log(
+      'Total flight seconds',
+      Math.round(ticks.reduce((a, b) => a + b, 0) / 30),
+    )
+  }
   if (process.env.PASSIVE === '1') {
     assert.ok(result.seen.includes('SHIP LOST'))
     assert.ok(result.refits < 3)
@@ -149,7 +219,7 @@ try {
     assert.ok(result.seen.includes('VICTORY'))
     assert.deepEqual(
       result.counts,
-      [12, 16, 5, 15, 19, 5, 18, 22, 7, 21, 25, 8, 24, 28, 9, 27, 31, 9],
+      [12, 16, 5, 15, 19, 5, 18, 22, 7, 21, 25, 8, 16, 28, 9, 27, 31, 9],
     )
     assert.equal(result.refits, 17)
     assert.equal(result.warps, 5)

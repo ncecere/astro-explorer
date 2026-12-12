@@ -1,21 +1,27 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 import { glow, mesh, random } from './cosmos.js'
+import { panels } from './hull.js'
 import { relay } from './station.js'
 
 export const regions = [
-  ['The Veil', 'The Warden', 'Roll through the shock rings', 0xff5364],
+  [
+    'The Veil',
+    'The Warden',
+    'Break shield relays and roll through shock rings',
+    0xff5364,
+  ],
   [
     'Ember Reach',
     'Cinder Queen',
     'Break away from the spiral volleys',
     0xff9737,
   ],
-  ['Icebound', 'Leviathan', 'Dodge its diving passes', 0x63cfff],
+  ['Icebound', 'Leviathan', 'Bank away from its marked dive path', 0x63cfff],
   [
     'Jade Rift',
     'The Twins',
-    'Two cores share the sky. Destroy both.',
+    'The survivor goes berserk. Weaken both first.',
     0x36ffac,
   ],
   [
@@ -27,7 +33,7 @@ export const regions = [
   [
     'Sunspire',
     'Helios',
-    'Break the armor and survive the final storm',
+    'Shatter three armor arcs to expose the core',
     0xffcf52,
   ],
 ]
@@ -37,6 +43,9 @@ export const classes = [
   ['Bastion', 0xff9640, 13, 138, 18, 5, 4.7],
   ['Wraith', 0xcd78ff, 7, 164, 49, 2, 3.4],
   ['Hornet', 0x6dffa4, 5, 63, 62, 3, 3.8],
+  ['Weaver', 0x52ffce, 11, 128, 34, 1, 4.1],
+  ['Phantom', 0xb98aff, 8, 79, 68, 2, 2.8],
+  ['Lancer', 0xffc849, 12, 182, 25, 4, 3.1],
 ]
 export const upgrades = [
   ['Pulse drive', (n) => '+' + 25 * n + '% shot damage'],
@@ -60,7 +69,9 @@ export function maps(root) {
     groups.push(group)
     const tint = regions[z][3]
     const alloy = new T.MeshStandardMaterial({
-      color: 0x41435c,
+      color: 0x69728d,
+      map: panels,
+      roughnessMap: panels,
       metalness: 0.54,
       roughness: 0.3,
       emissive: tint,
@@ -151,13 +162,49 @@ export function maps(root) {
       }
       group.rotation.y = 0.33
     } else if (z === 4) {
-      // The singularity is drawn in sky space. Its observation platform has parallax.
-      root.remove(group)
-      const observatory = relay(root)
-      observatory.rotation.set(0.43, -0.9, 0.3, 'YXZ')
-      observatory.scale.setScalar(0.76)
-      groups[z] = observatory
-      continue
+      // Nightfall's interferometer has three staggered arcs of receiver dishes.
+      for (let tier = 0; tier < 3; tier++) {
+        const bank = new T.Group()
+        group.add(bank)
+        bank.rotation.set(0.36 * tier, 0.25 + tier * 0.42, tier * 2.1)
+        const radius = 175 + tier * 68
+        for (const side of [-1, 1])
+          mesh(
+            bank,
+            new T.TorusGeometry(radius + side * 9, 2, 8, 96, 4.1),
+            alloy,
+          )
+        for (let j = 0; j < 15; j++) {
+          const a = (j * 4.1) / 14
+          const mount = new T.Group()
+          bank.add(mount)
+          mount.position.set(radius * Math.cos(a), radius * Math.sin(a), 0)
+          mount.rotation.z = a
+          mesh(mount, new T.BoxGeometry(26, 6, 5), alloy)
+          mesh(mount, new T.BoxGeometry(24, 1.5, 1), light, 0, 0, 3)
+          if (j % 2) continue
+          const dish = mesh(
+            mount,
+            new T.SphereGeometry(21, 18, 6, 0, Math.PI * 2, 0, 0.96),
+            alloy,
+            0,
+            0,
+            24,
+          )
+          dish.rotation.x = -Math.PI / 2
+          dish.material.side = T.DoubleSide
+          mesh(
+            mount,
+            new T.CylinderGeometry(0.6, 1, 28, 6),
+            alloy,
+            0,
+            0,
+            18,
+          ).rotation.x = Math.PI / 2
+          mesh(mount, new T.SphereGeometry(2.3, 6, 4), light, 0, 0, 32)
+        }
+      }
+      group.rotation.z = -0.41
     } else {
       for (let j = 0; j < 5; j++) {
         const arc = ring(160 + j * 42, 4, alloy)

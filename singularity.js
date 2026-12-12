@@ -17,7 +17,7 @@ vec3 heat(float f){
         +vec3(.08,.13,.64)*f*smoothstep(2.5,6.,f);
 }
 vec3 skyColor(vec3 dir){
- vec3 c=textureCube(env,dir).rgb;
+ vec3 c=textureLod(env,dir,0.).rgb;
  if(zone==1)c=vec3(c.b*1.35,c.r*.62,c.g*.41);
  if(zone==2)c=vec3(c.g*.28,c.b*.92,c.b*.89);
  if(zone==3)c=vec3(c.r*.45,c.b*.98,c.g*.92);
@@ -34,7 +34,7 @@ vec3 horizon(vec3 ray){
  float co=cos(well.w),si=sin(well.w);
  p=mat2(co,si,-si,co)*p;
  float r=length(p),a=atan(p.y,p.x);
- float fade=1.-smoothstep(3.6,5.8,r);
+ float fade=(1.-smoothstep(3.6,5.8,r))*smoothstep(.48,.58,z);
  vec3 bg=skyColor(normalize(ray-axis*fade*.68/max(1.,r*r)));
  if(fade==0.)return bg;
  float side=smoothstep(-.16,.16,p.y);

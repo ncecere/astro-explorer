@@ -1,3 +1,4 @@
+import { credits } from './credits.js'
 import { version } from './package.json'
 import { controller } from './gamepad.js'
 import { exhaust } from './effects.js'
@@ -12,6 +13,7 @@ import {
   recordKey,
 } from './challenge.js'
 import { lighting } from './lighting.js'
+import { routes } from './routes.js'
 import { battle } from './combat.js'
 import { soundtrack } from './audio.js'
 import { regions, upgrades } from './campaign.js'
@@ -56,14 +58,26 @@ const modelURLs = import.meta.glob('./models/*.glb', {
   query: '?url',
   import: 'default',
 })
-const fleet = Object.fromEntries(
-  await Promise.all(
-    Object.entries(modelURLs).map(async ([path, url]) => [
-      path.split('/').pop().slice(0, -4),
-      (await loader.loadAsync(url)).scene,
-    ]),
-  ),
-)
+const fleet = {}
+const entries = Object.entries(modelURLs)
+async function loadHull([path, url]) {
+  const name = path.split('/').pop().slice(0, -4)
+  if (!fleet[name]) fleet[name] = (await loader.loadAsync(url)).scene
+  $('ready').textContent =
+    'Loading fleet · ' + Object.keys(fleet).length + '/' + entries.length
+}
+while (Object.keys(fleet).length < entries.length) {
+  await Promise.allSettled(entries.map(loadHull))
+  if (Object.keys(fleet).length === entries.length) break
+  $('ready').textContent = 'Fleet offline · Retry'
+  $('play').disabled = false
+  await new Promise((resolve) => {
+    $('play').onclick = resolve
+  })
+  $('play').disabled = true
+  $('play').onclick = null
+  $('ready').textContent = 'Reconnecting…'
+}
 finishFleet(fleet)
 const ship = fleet.skiff
 const { composer, update: lightFrame } = lighting(
@@ -191,14 +205,20 @@ function title() {
   $('best').textContent = Number(
     localStorage.getItem('echo-best') || 0,
   ).toLocaleString()
-  const other = Number(new URLSearchParams(location.search).get('best'))
+  const search = new URLSearchParams(location.search)
+  const other = Number(search.get('best'))
+  const challengeDate = search.get('daily')
+  const category =
+    challengeDate === null
+      ? 'Campaign'
+      : challengeDate === day
+        ? 'Daily today'
+        : /^\d{4}-\d{2}-\d{2}$/.test(challengeDate)
+          ? 'Past daily · ' + challengeDate
+          : 'Other daily'
   $('friend').textContent =
-    other > 0
-      ? 'Friend · ' +
-        (new URLSearchParams(location.search).has('daily')
-          ? 'Daily '
-          : 'Campaign ') +
-        other.toLocaleString()
+    Number.isSafeInteger(other) && other > 0
+      ? 'Friend · ' + category + ' · ' + other.toLocaleString()
       : ''
   combat.root.visible = false
 }
@@ -210,35 +230,46 @@ function countdown() {
     (daily ? 'DAILY  /  ' : '') +
     (regions[sector][0] +
       '   /   ' +
-      (combat.boss ? regions[sector][1] : 'Wave ' + (combat.wave + 1)))
+      (combat.boss
+        ? regions[sector][1]
+        : combat.wave === 1
+          ? routes[sector][0]
+          : 'Wave 1'))
   $('seconds').textContent = '3'
   refreshTip()
 }
 function refreshTip() {
-  const tip =
-    daily && !combat.boss
-      ? rules[dailyRule] +
-        ' · Manual aim · ' +
-        ($('invert').checked ? 'S / ↓ to climb' : 'W / ↑ to climb')
-      : combat.boss
-        ? regions[sector][2]
-        : [
-            ($('invert').checked ? 'S / ↓ to climb' : 'W / ↑ to climb') +
-              '  ·  Space to fire  ·  R to track  ·  Q / E to roll',
-            'Red arc? Roll just before impact for +350.',
-            'Aim without R. Gold brackets mean precision damage.',
-            'Boost past incoming fire. Hold C for tight turns.',
-            'Time a roll through the shock ring to recover 16 shield.',
-            'Eliminate enemies within four seconds to chain points.',
-          ][(sector * 2 + combat.wave) % 6]
+  const tip = combat.objective
+    ? sector === 0
+      ? combat.objective + ' · WASD steer · Space fire'
+      : combat.objective
+    : combat.wave === 1
+      ? routes[sector][1]
+      : daily && !combat.boss
+        ? rules[dailyRule] +
+          ' · Manual aim · ' +
+          ($('invert').checked ? 'S / ↓ to climb' : 'W / ↑ to climb')
+        : combat.boss
+          ? regions[sector][2]
+          : [
+              ($('invert').checked ? 'S / ↓ to climb' : 'W / ↑ to climb') +
+                '  ·  Space to fire  ·  R to track  ·  Q / E to roll',
+              'Red arc? Roll just before impact for +350.',
+              'Aim without R. Gold brackets mean precision damage.',
+              'Boost past incoming fire. Hold C for tight turns.',
+              'Time a roll through the shock ring to recover 16 shield.',
+              'Chain kills within 4 seconds. Taking damage breaks the chain.',
+            ][(sector * 2 + combat.wave) % 6]
   $('tip').textContent = document.body.classList.contains('gamepad')
     ? tip
+        .replace('WASD steer', 'Stick to steer')
         .replace('W / ↑', 'Stick up')
         .replace('S / ↓', 'Stick down')
         .replace('Space', 'RT')
         .replace('Q / E', 'LB / RB')
         .replace(/\bR\b/g, 'LT')
         .replace('Hold C', 'Hold B')
+        .replace('Brake (C)', 'Brake (B)')
     : tip
 }
 function launch(retry = false) {
@@ -264,15 +295,24 @@ combat.onClear = (z, w, points, build) => {
     : 'Upgrade your ship'
   $('subtitle').textContent = warp
     ? 'Regional refit · Choose one double upgrade'
-    : 'Choose one upgrade for the rest of this run'
+    : w === 1 && combat.links
+      ? combat.links +
+        ' links · Boss bonus · ' +
+        [
+          'Phase cloak',
+          'Overdrive',
+          'Time bend',
+          'Twin shot',
+          'Phase cloak',
+          'Overdrive',
+        ][z]
+      : 'Choose one upgrade for the rest of this run'
   const draw = daily ? seededRandom(w) : Math.random
+  const limits = [5, 6, 5, 6, 5, 4, 5, 5, 5]
   const pool = upgrades
     .map((_, i) => i)
-    .filter((i) => i !== 3 || build[i] + (warp ? 2 : 1) <= 6)
+    .filter((i) => build[i] + (warp ? 2 : 1) <= limits[i])
   choices = []
-  // Rotate the guaranteed offensive choice; draw two others without replacement.
-  const anchor = (z + w) % 2 ? 2 : 0
-  choices.push(...pool.splice(pool.indexOf(anchor), 1))
   while (choices.length < 3)
     choices.push(...pool.splice(Math.floor(draw() * pool.length), 1))
   $('loadout').textContent =
@@ -295,7 +335,47 @@ combat.onClear = (z, w, points, build) => {
       ' → ' +
       (build[id] + (warp ? 2 : 1)) +
       '</small>'
+    const tones = [
+      '#ffaa55',
+      '#59eaff',
+      '#ffaa55',
+      '#b8a0ff',
+      '#89ffbc',
+      '#89ffbc',
+      '#ffaa55',
+      '#b8a0ff',
+      '#ffaa55',
+    ]
+    b.style.setProperty('--tone', tones[id])
+    const slots = Array.from({ length: limits[id] }, (_, n) =>
+      n < build[id]
+        ? '<i class="installed"></i>'
+        : n < build[id] + (warp ? 2 : 1)
+          ? '<i class="added"></i>'
+          : '<i></i>',
+    )
+    b.insertAdjacentHTML(
+      'beforeend',
+      '<div class="slots" aria-hidden="true">' + slots.join('') + '</div>',
+    )
     b.onclick = () => choose(i)
+    const glyphs = [
+      'M3 16L11 4V10H21L13 21V15Z',
+      'M12 2L21 6V12Q20 19 12 22Q4 19 3 12V6Z',
+      'M3 18L9 6M9 18L15 6M15 18L21 6',
+      'M20 8A9 9 0 1 0 21 15M20 3V9H14',
+      'M12 2V22M2 12H22M5 5L19 19M5 19L19 5',
+      'M8 3H16V8H21V16H16V21H8V16H3V8H8Z',
+      'M4 17L12 10L20 17M4 10L12 3L20 10',
+      'M2 12H6L10 4L15 20L18 12H22',
+      'M3 12L9 6L15 12L9 18ZM9 12L15 6L21 12L15 18Z',
+    ]
+    b.insertAdjacentHTML(
+      'afterbegin',
+      '<div class="module"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="' +
+        glyphs[id] +
+        '"/></svg></div>',
+    )
     $('choices').append(b)
   })
   if (warp) {
@@ -314,25 +394,58 @@ function choose(i) {
     audio.effect('swoop', 0.25)
   } else countdown()
 }
+let resumeDelay = 0
+let confirmUntil = 0
 function menu() {
+  confirmUntil = 0
+  $('return').textContent = 'End run and return to title'
+  $('resumeTimer').hidden = true
+  resumeDelay = 0
   keys.clear()
   drag = null
   $('resume').textContent = phase === 'title' ? 'Back' : 'Resume'
   $('return').hidden = phase === 'title'
+  $('menuState').textContent =
+    phase === 'title' ? 'Skiff   /   Settings' : 'Flight paused'
+  pad.refreshHelp()
   dialog.showModal()
   audio.pause(true)
 }
-dialog.addEventListener('close', () => audio.pause(false))
+dialog.addEventListener('close', () => {
+  if (phase === 'play') {
+    resumeDelay = 1.5
+    $('resumeTimer').hidden = false
+  } else audio.pause(false)
+})
 $('help').onclick = menu
 $('resume').onclick = () => dialog.close()
 $('return').onclick = () => {
+  if (performance.now() > confirmUntil) {
+    confirmUntil = performance.now() + 4500
+    $('return').textContent = 'Confirm end run · Progress will be lost'
+    return
+  }
   dialog.close()
   title()
 }
 $('ready').textContent = 'Start run'
+credits()
+for (const id of [
+  'help',
+  'sound',
+  'replay',
+  'creditsButton',
+  'reportCredits',
+  'pauseCredits',
+])
+  $(id).disabled = false
 $('daily').disabled = $('play').disabled = false
 let replay = false
-const showIntro = opening(audio, () => (replay ? title() : launch()))
+const showIntro = opening(audio, () => {
+  if (!replay) return launch()
+  title()
+  $('replay').focus({ preventScroll: true })
+})
 function intro(rewatch) {
   replay = rewatch
   screenMode('intro')
@@ -371,21 +484,22 @@ $('share').onclick = async () => {
 }
 title()
 addEventListener('keydown', (e) => {
-  if (dialog.open || e.metaKey || e.ctrlKey || e.altKey) return
+  if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (!e.repeat && e.code === 'KeyM') audio.toggle()
+  if (dialog.open || $('credits').open) return
+  if (
+    e.target.tagName === 'BUTTON' &&
+    ['Space', 'Enter'].includes(e.code) &&
+    ['title', 'end', 'upgrade'].includes(phase)
+  )
+    return
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
-  if (e.code === 'KeyM') audio.toggle()
   if (e.code === 'Escape' || e.code === 'Slash') {
     e.preventDefault()
     menu()
     return
   }
-  if (
-    e.target.tagName === 'BUTTON' &&
-    e.code === 'Enter' &&
-    ['title', 'end', 'upgrade'].includes(phase)
-  )
-    return
   if (phase === 'title' && e.code === 'Enter') {
     e.preventDefault()
     $('play').click()
@@ -405,7 +519,10 @@ addEventListener('keydown', (e) => {
     choose(Number(e.code.slice(-1)) - 1)
     return
   }
+  if (resumeDelay > 0) return
   if (!['title', 'end'].includes(phase)) keys.add(e.code)
+  if (phase === 'play' && e.code === 'KeyT') combat.cycle()
+  if (phase === 'play' && e.code === 'KeyG') combat.skipGate()
   if (phase === 'play' && ['KeyQ', 'KeyE'].includes(e.code))
     combat.spin(e.code === 'KeyQ' ? -1 : 1)
 })
@@ -413,14 +530,28 @@ addEventListener('keyup', (e) => keys.delete(e.code))
 const surface = renderer.domElement
 surface.oncontextmenu = (e) => e.preventDefault()
 surface.onpointerdown = (e) => {
-  if (phase !== 'play') return
-  if (e.button === 0) keys.add('Mouse')
+  if (dialog.open || phase !== 'play' || resumeDelay > 0) return
   surface.setPointerCapture(e.pointerId)
-  if (e.button === 2 || e.pointerType === 'touch')
-    drag = { x: e.clientX, y: e.clientY, turn: 0, lift: 0 }
+  syncPointer(e)
 }
+// Chording another mouse button generates pointermove instead of pointerdown.
 surface.onpointermove = (e) => {
-  if (!drag) return
+  if (
+    !dialog.open &&
+    phase === 'play' &&
+    resumeDelay <= 0 &&
+    surface.hasPointerCapture(e.pointerId)
+  )
+    syncPointer(e)
+}
+function syncPointer(e) {
+  if (e.buttons & 1) keys.add('Mouse')
+  else keys.delete('Mouse')
+  if (!(e.buttons & 2) && e.pointerType !== 'touch') {
+    drag = null
+    return
+  }
+  drag ??= { x: e.clientX, y: e.clientY }
   drag.turn = T.MathUtils.clamp((drag.x - e.clientX) / 125, -1, 1)
   drag.lift = T.MathUtils.clamp((drag.y - e.clientY) / 115, -1, 1)
 }
@@ -440,10 +571,13 @@ document.addEventListener('visibilitychange', () => {
 const pad = controller({
   dialog,
   phase: () => phase,
+  manualOnly: () => daily && phase !== 'title',
   pause: menu,
   suspend,
   launch: () => (clock = 3),
-  roll: (s) => combat.spin(s),
+  roll: (s) => resumeDelay <= 0 && combat.spin(s),
+  cycle: () => resumeDelay <= 0 && combat.cycle(),
+  skipGate: () => resumeDelay <= 0 && combat.skipGate(),
   audio,
   refreshTip,
 })
@@ -473,7 +607,11 @@ function interlude(dt) {
       Math.sin(clock * 0.78) * 0.1 + (camera.aspect < 1.14 ? 1.5 : 0),
       0,
     )
-    camera.position.set(0, 1.5, Math.max(11.5, 14.7 / camera.aspect))
+    camera.position.set(
+      0,
+      1.5,
+      Math.max(11.5, (camera.aspect < 1.14 ? 11.8 : 14.7) / camera.aspect),
+    )
     camera.rotation.set(-0.23, 0, 0)
   } else {
     camera.rotation.set(0, 0, 0)
@@ -509,6 +647,7 @@ function interlude(dt) {
       phase = 'play'
       document.body.dataset.phase = phase
       $('countdown').hidden = true
+      if (combat.objective) say(combat.objective, 3)
       if (combat.boss) say(regions[sector][1] + ' · ' + regions[sector][2], 2.2)
     }
   }
@@ -518,6 +657,18 @@ const delta = new V(),
   offset = new V()
 function marker() {
   $('target').hidden = $('arrow').hidden = true
+  const beacon = $('priority')
+  const priority = combat.priority
+  beacon.hidden = !priority?.hp || priority === target
+  if (!beacon.hidden) {
+    screen.copy(priority.group.position).project(camera)
+    const sign = screen.z > 1 ? -1 : 1
+    beacon.style.left =
+      50 + T.MathUtils.clamp(sign * screen.x * 50, -43, 43) + '%'
+    beacon.style.top =
+      50 + T.MathUtils.clamp(-sign * screen.y * 50, -28, 28) + '%'
+  }
+  $('target').classList.toggle('gate', !!target?.gate)
   if (!target) return
   screen.copy(target.group.position).project(camera)
   const x = screen.x,
@@ -536,12 +687,25 @@ function marker() {
       '--life',
       Math.max(0, (100 * target.hp) / target.max) + '%',
     )
+    const center = ((1 + x) * innerWidth) / 2
+    const side =
+      innerWidth > 570 && $('target').classList.contains('beside')
+        ? (x > 0 ? -1 : 1) * T.MathUtils.clamp(innerWidth * 0.12, 112, 175)
+        : 0
+    const labelOffset =
+      T.MathUtils.clamp(center + side, 125, innerWidth - 125) - center
+    $('target').style.setProperty('--label-offset', labelOffset + 'px')
     $('range').textContent =
-      (combat.locked ? '◆ ' : '') +
+      (combat.locked && !target.priority ? '◆ ' : '') +
       target.name.toUpperCase() +
       ' · ' +
       Math.round(pilot.position.distanceTo(target.group.position)) +
-      ' M'
+      ' M' +
+      (target.gate
+        ? document.body.classList.contains('gamepad')
+          ? ' · R3 SKIP'
+          : ' · G SKIP'
+        : '')
   } else {
     const angle =
       Math.atan2(y * innerHeight, x * innerWidth) + (screen.z > 1 ? Math.PI : 0)
@@ -570,32 +734,55 @@ function fly(dt) {
   }
   const held = !daily && key('KeyR')
   const track = (combat.assisted = !!target && !!held && combat.charge > 0)
-  // Recharge by flying the ship. A timed tap of R alone can't sustain a lock.
+  let error = 0,
+    elevation = 0
+  if (target) {
+    delta.subVectors(target.group.position, pilot.position).normalize()
+    const diff = Math.atan2(-delta.x, -delta.z) - yaw
+    error = Math.atan2(Math.sin(diff), Math.cos(diff))
+    elevation = Math.asin(delta.y) - pitch
+  }
   if (track) combat.charge = Math.max(0, combat.charge - dt / 3)
-  else if (!held && (Math.abs(turn) > 0.15 || Math.abs(lift) > 0.15))
-    combat.charge = Math.min(1, combat.charge + dt / 3)
+  else if (!held && !daily && target) {
+    // Reward steering into alignment. Idle stick drift and oscillation near
+    // the reticle earn nothing. Accurate manual hits also restore charge.
+    const closing =
+      (turn * error + lift * elevation) /
+      Math.max(0.25, Math.hypot(error, elevation))
+    if (
+      closing > 0.15 &&
+      turn * yawRate + lift * pitchRate > 0.85 * (turn * turn + lift * lift)
+    )
+      combat.charge = Math.min(
+        1,
+        combat.charge + (dt * Math.min(1, closing)) / 3,
+      )
+  }
   const fuel =
     combat.charge === 0
       ? held
         ? 'Release'
-        : 'Steer'
+        : 'Aim'
       : Math.ceil(100 * combat.charge) + '%'
   if ($('fuel').textContent !== fuel) $('fuel').textContent = fuel
   let assist = 1
   if (track) {
-    delta.subVectors(target.group.position, pilot.position).normalize()
-    const diff = Math.atan2(-delta.x, -delta.z) - yaw
-    const error = Math.atan2(Math.sin(diff), Math.cos(diff))
     turn = T.MathUtils.clamp(error * 2.25, -1.32, 1.32)
-    lift = T.MathUtils.clamp((Math.asin(delta.y) - pitch) * 2.8, -1, 1)
+    lift = T.MathUtils.clamp(elevation * 2.8, -1, 1)
     assist = Math.max(0.24, Math.cos(error))
   }
   yawRate = T.MathUtils.damp(yawRate, turn * 1.58, track ? 11 : 6.6, dt)
   pitchRate = T.MathUtils.damp(pitchRate, lift * 1.32, track ? 11 : 7.5, dt)
   pitch = T.MathUtils.clamp(pitch + pitchRate * dt, -1.569, 1.569)
   yaw += yawRate * dt
-  roll = T.MathUtils.damp(roll, yawRate * 0.35, 5, dt)
+  roll = T.MathUtils.damp(roll, yawRate * 0.39, 7, dt)
   pilot.rotation.set(pitch, yaw, 0, 'YXZ')
+  craft.rotation.x = T.MathUtils.damp(
+    craft.rotation.x,
+    pitchRate * 0.065,
+    8,
+    dt,
+  )
   craft.rotation.z = roll + combat.roll
   craft.position.y = 0.055 * Math.sin(2 * t)
   const boost = key('ShiftLeft', 'ShiftRight'),
@@ -622,9 +809,11 @@ function fly(dt) {
       const { kills, hits, shots, chain, dodges, elapsed, damage, manual } =
         combat.stats
       const grade =
-        (hits / Math.max(1, shots)) * 0.55 +
-        (0.25 * manual) / Math.max(1, hits) +
-        (0.2 * chain) / 6
+        0.28 * Math.min(1, hits / Math.max(1, shots) / 0.55) +
+        (0.22 * manual) / Math.max(1, hits) +
+        (0.18 * chain) / 6 +
+        0.17 * Math.max(0, 1 - damage / Math.max(100, kills * 5)) +
+        0.15 / (1 + combat.retries)
       $('report').textContent +=
         '  ·  RANK ' +
         (grade > 0.82 ? 'S' : grade > 0.66 ? 'A' : grade > 0.45 ? 'B' : 'C')
@@ -657,10 +846,14 @@ function fly(dt) {
         (combat.wave + 1) +
         ' · ' +
         damage +
-        ' damage taken</p>'
+        ' damage · ' +
+        combat.retries +
+        ' retries</p>'
       $('retry').textContent = $('stage').textContent.startsWith('VICTORY')
         ? 'Play again'
-        : 'Retry region'
+        : combat.boss
+          ? 'Retry boss'
+          : 'Retry wave'
       $('share').textContent = 'Share best score'
       $('url').hidden = true
       resetFlight()
@@ -687,8 +880,10 @@ function fly(dt) {
     flame.position.z = 1.95 + flame.scale.y * 0.5
   }
   chase.slerp(pilot.quaternion, 1 - Math.exp(-dt * 8.5))
+  const pullback = Math.max(1, Math.min(2.3, 0.79 / camera.aspect))
   camera.position
     .set(0, 3.1, 12 + power * 1.4)
+    .multiplyScalar(pullback)
     .applyQuaternion(chase)
     .add(pilot.position)
   camera.quaternion.copy(chase)
@@ -709,9 +904,20 @@ let last = performance.now()
 renderer.setAnimationLoop((now) => {
   const dt = Math.max(0.001, Math.min(0.066, (now - last) / 1000))
   last = now
+  if (confirmUntil && performance.now() > confirmUntil) {
+    confirmUntil = 0
+    $('return').textContent = 'End run and return to title'
+  }
   pad.poll(now)
   if (phase === 'intro') return
   if ((dialog.open && t > 0) || document.hidden) return
+  if (resumeDelay > 0) {
+    resumeDelay -= dt
+    $('resumeTimer').textContent = 'Resuming  /  ' + Math.ceil(resumeDelay * 2)
+    if (resumeDelay > 0) return
+    $('resumeTimer').hidden = true
+    audio.pause(false)
+  }
   fly(dt)
   sky.userData.cull(camera)
   sky.userData.animate(t, phase === 'title', camera.aspect)

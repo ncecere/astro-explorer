@@ -1,3 +1,9 @@
+import { album } from './score-list.js'
+const keyOf = (name) =>
+  name
+    .normalize('NFD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
 // Keep licensed music on the listener's device. Never upload selected files.
 const tracks = [
   ['lepopee', 'L’epopée · Gérald Olivieri'],
@@ -6,6 +12,8 @@ const tracks = [
   ['bricks', 'Bricks · Soundroll'],
   ['deviation', 'Deviation · Evgeny Bardyuzha'],
 ]
+const packStart = tracks.length
+for (const [name] of album) tracks.push([keyOf(name), name])
 function library(write) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('echofall-music', 1)
@@ -27,7 +35,7 @@ function library(write) {
     }
   })
 }
-export function playlist() {
+export function playlist(pack) {
   const input = document.getElementById('songs')
   const status = document.getElementById('songsStatus')
   const clear = document.getElementById('clearSongs')
@@ -36,10 +44,11 @@ export function playlist() {
   function apply(next) {
     files = next
     revision++
+    pack.setFiles(files.slice(packStart))
     clear.hidden = !files.some(Boolean)
     status.textContent =
       files.flatMap((f, i) => (f ? [tracks[i][1]] : [])).join(' · ') ||
-      'Original score'
+      'No imported files'
   }
   library()
     .then((saved) => {
@@ -58,22 +67,24 @@ export function playlist() {
     const next = files.slice()
     let found = false
     for (const file of input.files) {
-      const name = file.name
-        .normalize('NFD')
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, '')
+      const name = keyOf(file.name)
       const i = tracks.findIndex(([key]) => name.includes(key))
       if (i < 0) continue
       next[i] = file
       found = true
     }
     input.value = ''
-    if (found) save(next)
-    else
+    if (found) {
+      if (next.slice(packStart).some(Boolean)) pack.enable(true)
+      save(next)
+    } else
       status.textContent =
         'No matching titles. Keep the track names in the filenames.'
   }
-  clear.onclick = () => save([])
+  clear.onclick = () => {
+    pack.enable(false)
+    save([])
+  }
   return (title, sector) => {
     const index = title ? 0 : 1 + (sector % 4)
     return files[index]

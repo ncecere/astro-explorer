@@ -25,27 +25,31 @@ Open **http://localhost:8080** on the host or use its network address from anoth
 Download the [release](https://github.com/ncecere/astro-explorer/releases/latest) for Linux AMD64 and ARM64. The same Docker archive contains both architectures. On a recent Docker installation, run the following from the download directory.
 
 ```sh
-docker load -i Echofall-1.3.1.tar
-docker run -d --name echofall --restart unless-stopped -p 8080:8080 echofall:1.3.1
+docker load -i Echofall-1.4.0.tar
+docker run -d --name echofall --restart unless-stopped -p 8080:8080 echofall:1.4.0
 ```
 
 Choose one of these deployment methods. The container serves static files on port 8080 using unprivileged Nginx. It needs no accounts, database, API keys or persistent volumes. To share outside your network, route a dedicated HTTPS hostname through your existing reverse proxy to the container's port 8080. Host the game at the root of that hostname. Friends play independent runs and can compare their best scores with a shared link. Scores and preferences are saved per browser and site address.
 
 ## Play
 
-Press Enter to start. The first campaign opens with a 43-second film. Skip with Esc, Enter, Space or a click. Replay it from the title menu with ▶. Reduced motion skips automatic playback. The question-mark button opens the controls and volume slider. The master volume starts at 32% and the music crossfades between pursuit and boss encounters.
+Press Enter to start. The first campaign opens with a 43-second 1080p60 film. Skip with Esc, Enter, Space or a click. Choose **Watch intro** at the upper right of the title screen to replay it at any time. Finishing or skipping a replay returns you to the title. Reduced motion skips automatic playback. The sliders button opens controls and separate master, music and effects sliders. The film follows master volume. The master volume starts at 32% and the music crossfades between pursuit and boss encounters.
 
 | Control | Action |
 | --- | --- |
 | WASD, arrows or right-drag | Steer. Enable Invert pitch in Flight Controls to pull down to climb. |
 | Space or left click | Fire |
-| Hold R | Track for up to three seconds. Release and steer or land precise hits to recharge. |
+| T | Cycle targets or switch between a gate and its escort |
+| G | Skip an optional gate |
+| Hold R | Track for up to three seconds. Release and turn toward a target or land precise hits to recharge. |
 | Shift / C | Boost / brake |
 | Q / E | Roll left / right. Wait for Roll Ready before rolling again. |
 | 1 / 2 / 3 | Choose an upgrade |
 | Esc / M | Pause / mute |
 
-The included score plays by default. In Flight controls, expand **Local soundtrack** to select your own licensed audio files by title. The title screen uses L’epopée by Gérald Olivieri. The regions rotate through Flesh, Turn It Up and Bricks by Soundroll, then Deviation by Evgeny Bardyuzha. Bosses and the opening film keep the original score. Missing files fall back to the included music. Tracks stay in this browser’s site storage and can be removed with **Restore original score**. No Uppbeat recordings are included in the release.
+**Credits** on the title screen, pause menu and flight report lists the soundtrack, artists, sources and boss chapter links. The game includes an original score and opening film. To use your own recordings, open **Flight controls → Local soundtrack** and select files named after the tracks in Credits. Your browser stores the files locally. **Restore original score** clears the imported files and switches off the local pack. You can also import L’epopée, Flesh, Turn It Up, Bricks or Deviation as title and combat overrides.
+
+For automatic playback on this computer, set `ECHOFALL_MUSIC` in an ignored `.env.local` file to the absolute path of a folder containing the eight tracks as `Title.m4a`. Vite serves those files only to localhost. The title uses Last Transmission, each region has a separate cue, and bosses start at six different chapter positions in High Stakes in the Stars. The mix streams through the music volume control. The opening film keeps its own score. The static build and Docker image contain no local recordings.
 
 Connect a standard gamepad and press a button with the game in focus. Use localhost or HTTPS for controller access. Some browsers require a click or key press to enable sound. The active controller disconnecting pauses flight.
 
@@ -54,6 +58,8 @@ Connect a standard gamepad and press a button with the game in focus. Use localh
 | Left stick | Fly, with the same pitch inversion setting as the keyboard |
 | RT / R2 | Fire |
 | LT / L2 | Track |
+| X / Square | Cycle targets |
+| R3 | Skip an optional gate |
 | LB and RB / L1 and R1 | Roll |
 | A / Cross | Boost, confirm selection, skip film or countdown |
 | B / Circle | Brake, go back or skip film |
@@ -63,17 +69,30 @@ Connect a standard gamepad and press a button with the game in focus. Use localh
 
 Line up a target within 5° after 0.55 seconds without tracking. Gold brackets indicate a precise shot that deals 35% more damage and earns 50% more elimination points. Roll just before a projectile hits for 350 points. The daily challenge uses manual aiming, a shared UTC date, one region, a special rule and a separate best score.
 
-Regular waves start at 12 enemies and build to 31. Reinforcements enter from alternating sides. The remaining count includes ships still inbound. Each boss calls in two escort flights, and you must defeat every escort to advance.
+Chain three kills in The Veil to activate the relay. Bank away from incoming ice in Icebound and boost through solar fronts in Sunspire. Ember Reach and Nightfall open with hunts. Bring down the marked flight leader to scatter its escorts. In Jade Rift, hold out for evacuation. Each elimination cuts up to 1.5 seconds off the clock, with a minimum hold of 45 seconds. Weavers repair damaged fighters, Phantoms jump between flanks and Lancers fire fast volleys.
+
+In each region’s second wave, gates appear between enemy formations. Line up the opening and follow the cue. Each successful crossing earns 1,200 points, grants an immediate reward and extends your bonus at the start of the boss fight. Missing or skipping a gate brings in the next formation without a bonus.
+
+| Region | Flight challenge | Immediate reward | Boss bonus |
+| --- | --- | --- | --- |
+| The Veil | Fly through the cyan relay | 18 shield | Phase cloak |
+| Ember Reach | Boost through the solar collector | Overdrive | Overdrive |
+| Icebound | Steer through a moving gap between crystal spires | Time bend | Time bend |
+| Jade Rift | Brake as you cross the green gate | Twin shot | Twin shot |
+| Nightfall | Roll through the violet gate | Phase cloak | Phase cloak |
+| Sunspire | Alternate boost and roll gates | Double score | Overdrive |
+
+Each boss calls in two escort flights. Destroy the Warden’s shield relays before attacking its core. The Cinder Queen reverses her spiral halfway through the fight. Bank or boost away from Leviathan’s projected dive. Weaken both Twins before destroying one, track Eclipse through phase shifts and look for a different volley after each of Helios’s three armor plates breaks.
 
 Eliminate opponents within four seconds of one another to build a multiplier. Watch for Overdrive, Shield Cell, Phase Cloak, Twin Shot, Time Bend and Double Score. Rolls pull pickups toward your ship faster. Time a roll through a shock ring to recover shield energy.
 
-After a wave, select a module. After a region, select two levels of one module while traveling in warp. Press Enter to skip the three-second countdown. If you lose your ship, retry from the start of the region with the score and upgrades you brought into it.
+After a wave, select a module. After a region, select two levels of one module while traveling in warp. Press Enter to skip the three-second countdown. If you lose your ship, retry from the current wave or boss with your banked score and upgrades. Retries affect your final rank.
 
 ## Local development
 
 Use Node.js 22.12 or newer. Run `npm ci` and `npm run dev`. For the Mac launcher, double-click **Play Echofall.command**. For a static build, run `npm run build` and serve the contents of the generated dist directory.
 
-With Google Chrome installed and the dev server running on port 5173, run `npm test`. The campaign test accelerates simulation between rendered frames. Separate Chrome tests cover both roll directions frame by frame, pitch inversion, audio, pause, daily mode, and the intro. Run `PASSIVE=1 node scripts/check.mjs` to test the old hold-to-win strategy. Run `node scripts/balance.mjs` for ten passive attempts, `RHYTHM=1 node scripts/balance.mjs` to alternate tracking and rolling on a timer, or `DAILY=1 node scripts/balance.mjs` for a manual-aim daily run. Use `npm run benchmark` for the opening battle and `BOSS=1 npm run benchmark` against the dev server for Helios. Set `URL=http://localhost:4173` for production startup measurements.
+With Google Chrome installed and the dev server running on port 5173, run `npm test`. The campaign test accelerates simulation between rendered frames and reports flight time by wave and boss. See [the review rubric](REVIEW.md) for the ten current categories. Separate Chrome tests cover both roll directions frame by frame, pitch inversion, audio, pause, daily mode, and the intro. Run `PASSIVE=1 node scripts/check.mjs` to test the old hold-to-win strategy. Run `node scripts/balance.mjs` for ten passive attempts, `RHYTHM=1 node scripts/balance.mjs` to alternate tracking and rolling on a timer, `ZIGZAG=1 node scripts/balance.mjs` to test blind alternating steering, or `DAILY=1 node scripts/balance.mjs` for a manual-aim daily run. Use `npm run benchmark` for the opening battle and `BOSS=1 npm run benchmark` against the dev server for Helios. Set `URL=http://localhost:4173` for production startup measurements.
 
 Rendered models and music are included. To rebuild the models, run Blender in separate background instances with `blender -b -P scripts/ship.py` and `blender -b -P scripts/fleet.py` from the project root. Both scripts reset the scene. After regenerating both sets of raw models, run `node scripts/pack.mjs` once to compress them.
 

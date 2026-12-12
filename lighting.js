@@ -22,6 +22,8 @@ export function lighting(renderer, scene, camera, craft) {
   quality.value = localStorage.getItem('echo-quality') || 'auto'
   let recovery = 0,
     scale = 1,
+    elapsed = 0,
+    stalled = 0,
     frames = 0,
     slow = 0,
     fast = 0
@@ -45,7 +47,7 @@ export function lighting(renderer, scene, camera, craft) {
   }
   quality.onchange = () => {
     scale = 1
-    recovery = slow = fast = frames = 0
+    recovery = elapsed = stalled = slow = fast = frames = 0
     size()
     localStorage.setItem('echo-quality', quality.value)
   }
@@ -109,19 +111,21 @@ export function lighting(renderer, scene, camera, craft) {
     update(power, dt, firing, t) {
       if (quality.value === 'auto') {
         recovery = Math.max(0, recovery - dt)
+        elapsed += dt
+        if (dt > 0.05) stalled++
         frames++
         if (dt > 0.023) slow++
         if (dt < 0.018) fast++
-        if (frames === 120) {
+        if (frames >= 120 || elapsed >= 2) {
           const prev = scale
-          if (slow > 32) {
-            scale = Math.max(0.6, scale - 0.2)
+          if (slow > frames * 0.27) {
+            scale = stalled > frames / 2 ? 0.6 : Math.max(0.6, scale - 0.2)
             recovery = 12
-          } else if (fast > 114 && recovery === 0) {
+          } else if (fast > frames * 0.95 && recovery === 0) {
             scale = Math.min(1, scale + 0.1)
             recovery = 5
           }
-          frames = slow = fast = 0
+          elapsed = stalled = frames = slow = fast = 0
           if (scale !== prev) size()
         }
       }

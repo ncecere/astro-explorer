@@ -17,9 +17,21 @@ sky.userData.region(0)
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const fleet = Object.fromEntries(
   await Promise.all(
-    ['skiff', 'shrike', 'dart', 'hornet', 'wraith', 'iris', 'fin0'].map(
-      async (name) => [name, (await loader.loadAsync(name + '.glb')).scene],
-    ),
+    [
+      'skiff',
+      'shrike',
+      'dart',
+      'hornet',
+      'wraith',
+      'iris',
+      'fin0',
+      'weaver',
+      'phantom',
+      'lancer',
+    ].map(async (name) => [
+      name,
+      (await loader.loadAsync(name + '.glb')).scene,
+    ]),
   ),
 )
 finishFleet(fleet)
@@ -51,7 +63,7 @@ const jets = [-1, 1].map((s) => {
   return jet
 })
 const warden = vessel(0, true, fleet, 2)
-const raiders = [0, 1, 3, 4].map((i) => vessel(0, false, fleet, i))
+const raiders = [0, 5, 6, 7].map((i) => vessel(0, false, fleet, i))
 const convoy = Array.from({ length: 9 }, (_, i) => {
   const ship = hero.clone()
   ship.traverse((o) => {
@@ -239,45 +251,59 @@ window.frameAt = (t) => {
       1.3 * sin(u * 5),
       -12 + 8 * u,
       -0.07,
-      -2 * PI * u - 0.23,
+      -2 * PI * T.MathUtils.smootherstep(u, 0, 1) - 0.23,
     )
     view(0, 1, 4, 0, 0, -18, 0.16 * sin(4 * u))
   } else {
     const u = t - 21
     station.position.set(-390 + u * 69, 136 - u * 28, -364 - 21 * u)
     station.rotation.set(0.16, -0.91, 0.13, 'YXZ')
-    const intercept = new V(2, 1, -28)
-    const enemy = new V(
-      2 + 8 * sin(1.41 * (u - 5)),
-      1 + 3 * sin((u - 5) * 2),
-      -28 - 8 * (5 - u),
-    )
-    const player = new V(
-      3.2 * sin(u * 1.6) - 0.6,
-      -1.65 + sin(u * 2),
-      -6 - 1.6 * cos(2 * u),
-    )
-    const mae = new V(-4 + 8 * sin(1.53 * u), 1 + 4 * cos(u * 2), -72 + 8 * u)
-    if (u < 5)
-      place(
-        raiders[0],
-        ...enemy.toArray(),
-        PI,
-        -0.64 * cos(1.41 * (u - 5)),
-        0.62,
+    // Camera travels with the squadron. Sample the same paths for attitude and fire control.
+    const enemyAt = (t) =>
+      new V(
+        2 + 9 * sin(1.26 * (t - 5)),
+        1 + 3.3 * sin((t - 5) * 1.64),
+        -28 + 7 * (t - 5),
       )
-    place(convoy[0], ...mae.toArray(), -0.14, 0.54 * cos(1.53 * u), 1.25)
-    if (u > 1.85)
-      place(
-        hero,
-        ...player.toArray(),
-        0.07,
-        -0.55 * cos(u * 1.6) -
-          (u > 5 ? Math.min(1, (u - 5) * 0.64) * 2 * PI : 0),
+    const maeAt = (t) =>
+      new V(
+        -3 + 12 * sin(1.26 * (t - 5) + 0.74),
+        2 + 5 * sin((t - 5) * 1.64 + 0.6),
+        -92 + 7 * t,
       )
+    const playerAt = (t) =>
+      new V(
+        3.6 * sin(1.26 * (t - 5) - 0.45),
+        -1.65 + 0.65 * sin(t * 2),
+        -7 + 1.3 * cos(t * 1.4),
+      )
+    const intercept = enemyAt(5),
+      enemy = enemyAt(u)
+    function pursue(ship, path, size, reverse = false) {
+      const p = path(u),
+        v = path(u + 0.01)
+          .sub(path(u - 0.01))
+          .multiplyScalar(50)
+      const bend = path(u + 0.18)
+        .add(path(u - 0.18))
+        .sub(p.clone().multiplyScalar(2)).x
+      const bank = T.MathUtils.clamp(-bend * 1.35, -0.78, 0.78)
+      place(
+        ship,
+        ...p.toArray(),
+        Math.atan2(-v.x, 58 - v.z) + (reverse ? PI : 0),
+        reverse ? -bank : bank,
+        size,
+        Math.atan2(v.y, 58 - v.z) * (reverse ? -1 : 1),
+      )
+    }
+    if (u < 5) pursue(raiders[0], enemyAt, 0.62, true)
+    pursue(convoy[0], maeAt, 1.25)
+    if (u > 1.85) pursue(hero, playerAt, 1)
     if (u < 2.4)
-      view(5 - u * 3, 3, -47 + u * 10, ...enemy.toArray(), -0.23 * sin(u * 2))
-    else if (u < 5.85) view(0, 1, 6, enemy.x * 0.25, 0, -27, 0.17 * sin(3 * u))
+      view(6 - u * 3, 4, -43 + u * 10, ...enemy.toArray(), -0.23 * sin(u * 2))
+    else if (u < 5.85)
+      view(0, 1, 6, enemy.x * 0.25, 0, -27, 0.09 * sin(1.7 * u))
     else {
       const v = (u - 5.85) / 2.15
       place(hero, -3 + 1.6 * v, 1 - v, -4 - 85 * v ** 3, -0.06, 0.55 - 0.77 * v)
@@ -292,11 +318,15 @@ window.frameAt = (t) => {
       view(0, 2, 6, 0, 0, -25, -0.1 + 0.25 * v)
     }
     shotTimes.forEach((frame, i) => {
-      const a = (u - frame / 24) / 0.39
-      if (a < 0 || a > 1) return
-      const from = i < 4 ? enemy : player,
-        to = i < 4 ? mae : enemy
-      const start = from.clone().add(new V(i % 2 ? 2.8 : -2.8, 0, -1))
+      const launch = frame / 24,
+        duration = 10 / 24,
+        a = (u - launch) / duration
+      if (a < 0 || a >= 1) return
+      const start = (i < 4 ? enemyAt : playerAt)(launch).add(
+        new V(i % 2 ? 2.4 : -2.4, 0, -1),
+      )
+      const to = (i < 4 ? maeAt : enemyAt)(launch + duration)
+      if (i < 4) to.y += i % 2 ? 3 : -3
       const pos = start.lerp(to, a)
       place(bolts[i], ...pos.toArray())
       bolts[i].lookAt(to)

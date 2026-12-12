@@ -6,6 +6,7 @@
     <link rel="icon" href="data:," />
     <title>Echofall · Arcade</title>
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/menus.css" />
   </head>
   <body class="arcade" data-phase="title">
     <div id="cinematic" hidden>
@@ -49,30 +50,106 @@
           </div>
         </div>
         <div id="actions">
-          <button id="replay" aria-label="Replay intro" title="Replay intro">
-            ▶
+          <button id="creditsButton" aria-haspopup="dialog" disabled>
+            Credits
           </button>
-          <button id="sound" aria-label="Toggle sound" title="Toggle sound (M)">
+          <button
+            disabled
+            id="replay"
+            title="Watch the opening film and return to the title"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M6 4 20 12 6 20Z" />
+            </svg>
+            Watch intro <span aria-hidden="true">0:43</span>
+          </button>
+          <button
+            disabled
+            id="sound"
+            aria-label="Toggle sound"
+            title="Toggle sound (M)"
+          >
             <svg viewBox="0 0 24 24">
               <path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12" />
               <path id="mute" d="M2 2l20 20" />
             </svg></button
-          ><button id="help" aria-label="Flight controls">?</button>
+          ><button
+            disabled
+            id="help"
+            aria-label="Flight controls"
+            title="Flight controls (Esc)"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11" />
+              <circle cx="10" cy="6" r="2" />
+              <circle cx="16" cy="12" r="2" />
+              <circle cx="8" cy="18" r="2" />
+            </svg>
+          </button>
         </div>
       </header>
       <section id="title" class="panel">
-        <div class="eyebrow">✦ &nbsp; ORBITAL ARCADE</div>
-        <h1>ECHO<span>FALL</span></h1>
-        <p>Six regions. Eighteen waves. One ship.</p>
+        <div class="eyebrow">Orbital Arcade</div>
+        <h1 aria-label="Echofall">
+          <svg aria-hidden="true" viewBox="0 0 560 93">
+            <defs>
+              <linearGradient id="silver" x2="0" y2="1">
+                <stop stop-color="white" />
+                <stop offset=".55" stop-color="#edfaff" />
+                <stop offset="1" stop-color="#9ab6da" />
+              </linearGradient>
+              <linearGradient id="blue" x2="0" y2="1">
+                <stop stop-color="#c6ffff" />
+                <stop offset=".55" stop-color="#55e6ff" />
+                <stop offset="1" stop-color="#2797ef" />
+              </linearGradient>
+            </defs>
+            <g
+              transform="translate(23 4) skewX(-15)"
+              fill="url(#silver)"
+              fill-rule="evenodd"
+            >
+              <path d="M0 0H64V17H0ZM0 32H59V48H20V64H64V81H0Z" />
+              <path d="M84 0H140V17H92V64H140V81H84L71 68V13Z" />
+              <path d="M148 0H168V31H194V0H214V81H194V49H168V81H148Z" />
+              <path
+                d="M235 0H280L293 13V68L280 81H235L222 68V13ZM242 17V64H273V17Z"
+              />
+              <path
+                fill="url(#blue)"
+                d="M302 0H370V17H302ZM302 32H356V49H323V81H302ZM382 0H409L430 81H409L405 64H379L370 81H348ZM397 20L385 48H402ZM436 0H456V64H491V81H436ZM498 0H518V64H538V81H498Z"
+              />
+            </g>
+          </svg>
+        </h1>
+        <p>Six regions <i></i> Eighteen waves <i></i> One ship</p>
         <button id="play" class="primary" disabled>
-          <span id="ready">Loading ship…</span> <kbd>Enter ↵</kbd>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 1 22 21 12 16 2 21Z" fill="currentColor" />
+            <path d="M12 19v4" /></svg
+          ><span id="ready">Loading ship…</span> <kbd>Enter ↵</kbd>
         </button>
         <button id="daily" disabled>
-          <strong>Daily challenge</strong><span id="dailyLabel"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8" />
+            <path d="M12 1v6m0 10v6M1 12h6m10 0h6M10 12l2-2 2 2-2 2Z" /></svg
+          ><strong>Daily challenge</strong><span id="dailyLabel"></span>
         </button>
         <small id="dailyInfo"></small>
         <div class="record">
-          BEST &nbsp; <b id="best">0</b> <span id="friend"></span>
+          <svg
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              d="M6 3h12v6a6 6 0 0 1-12 0ZM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v5m-5 1h10"
+            />
+          </svg>
+          Personal best &nbsp; <b id="best">0</b> <span id="friend"></span>
         </div>
       </section>
       <section id="hangar" class="panel" hidden>
@@ -94,9 +171,16 @@
         <div id="summary"></div>
         <button class="primary" id="retry"></button
         ><button id="share">Share best score</button
-        ><input id="url" readonly hidden /><button id="home">Main menu</button>
+        ><input id="url" readonly hidden /><button
+          id="reportCredits"
+          aria-haspopup="dialog"
+          disabled
+        >
+          Credits</button
+        ><button id="home">Main menu</button>
       </section>
       <div id="hud">
+        <div id="resumeTimer" hidden></div>
         <div id="compass">
           <div id="ticks"></div>
           <strong id="bearing"></strong>
@@ -107,6 +191,7 @@
           <div id="range"></div>
           <div id="targetHP"></div>
         </div>
+        <div id="priority" hidden>◆</div>
         <div id="arrow">▲</div>
         <div id="reticle">·</div>
         <div id="danger" hidden></div>
@@ -133,52 +218,131 @@
             ><span id="lockKey"><kbd>R</kbd> Track <b id="fuel">100%</b></span
             ><span><kbd>Q</kbd><kbd>E</kbd> Roll</span
             ><span><kbd>Shift</kbd> Boost</span>
+            <span class="extraKey"><kbd id="brakeKey">C</kbd> Brake</span>
+            <span class="extraKey"><kbd id="cycleKey">T</kbd> Target</span>
           </div>
         </footer>
       </div>
     </main>
-    <dialog>
-      <h2>Flight controls <small id="buildVersion"></small></h2>
-      <label class="option"
-        >Graphics
-        <select id="quality">
-          <option value="auto">Adaptive</option>
-          <option value="high">High</option>
-          <option value="low">Performance</option>
-        </select></label
-      >
-      <label class="option"
-        ><input type="checkbox" id="invert" /> Invert pitch · Pull down to
-        climb</label
-      >
-      <label class="option"
-        ><input type="checkbox" id="steady" /> Reduce flashes and camera
-        shake</label
-      >
-      <label
-        >Volume <output id="level"></output
-        ><input type="range" id="volume" min="0" max="100" value="32"
-      /></label>
-      <article>WASD, arrows or right-drag · Steer</article>
-      <article>Space or click · Fire &nbsp; R · Track target</article>
-      <article>Shift · Boost &nbsp; C · Brake</article>
-      <article>Q / E · Roll just before impact for +350</article>
-      <article>1 / 2 / 3 · Pick an upgrade between waves</article>
-      <article>M · Mute &nbsp; Esc · Pause or resume</article>
-      <p>
-        Hold R for up to 3 seconds. Release and steer to recharge. Aim without
-        tracking for 0.55 s. Gold brackets earn 35% more damage and 50% more
-        elimination points. Watch the red arc for incoming shots.
-      </p>
-      <button id="resume" class="primary">Back</button
+    <dialog aria-labelledby="settingsTitle">
+      <div class="eyebrow" id="menuState"></div>
+      <h2 id="settingsTitle">
+        Flight controls <small id="buildVersion"></small>
+      </h2>
+      <div class="systems">
+        <section>
+          <h3>Flight &amp; display</h3>
+          <label class="option"
+            >Graphics
+            <select id="quality">
+              <option value="auto">Adaptive</option>
+              <option value="high">High</option>
+              <option value="low">Performance</option>
+            </select></label
+          >
+          <label class="option"
+            ><input type="checkbox" id="invert" /> Invert pitch · Pull down to
+            climb</label
+          >
+          <label class="option"
+            ><input type="checkbox" id="steady" /> Reduce flashes and camera
+            shake</label
+          >
+          <h3>Audio mix</h3>
+          <label
+            >Master volume <output id="level"></output
+            ><input type="range" id="volume" min="0" max="100" value="32"
+          /></label>
+          <div class="channels">
+            <label
+              >Music <output id="musicLevel"></output>
+              <input type="range" id="music" min="0" max="100" value="100" />
+            </label>
+            <label
+              >Effects <output id="effectsLevel"></output>
+              <input type="range" id="effects" min="0" max="100" value="100" />
+            </label>
+          </div>
+        </section>
+        <section>
+          <h3 id="bindings">Keyboard &amp; mouse</h3>
+          <article>WASD, arrows or right-drag · Steer</article>
+          <article>Space or click · Fire &nbsp; R · Track target</article>
+          <article>
+            Shift · Boost &nbsp; C · Brake &nbsp; T · Next target &nbsp; G ·
+            Skip gate
+          </article>
+          <article>Q / E · Roll just before impact for +350</article>
+          <article>1 / 2 / 3 · Pick an upgrade between waves</article>
+          <article>M · Mute &nbsp; Esc · Pause or resume</article>
+          <p>
+            Hold R for up to 3 seconds. Release and steer toward a target to
+            recharge. Aim without tracking for 0.55 s. Gold brackets earn 35%
+            more damage and 50% more elimination points. Watch the red arc for
+            incoming shots.
+          </p>
+        </section>
+      </div>
+      <button autofocus id="resume" class="primary">Back</button
       ><button id="return">End run and return to title</button>
+      <details id="powerHelp">
+        <summary>Power-ups and collection</summary>
+        <p>
+          Fly within 95 m or roll to collect within 175 m. Unclaimed pickups
+          fade after 7 seconds. Spare shield charge earns points.
+        </p>
+        <div id="powerLegend"></div>
+      </details>
       <details id="musicFiles">
         <summary>Local soundtrack</summary>
-        <small>Select your licensed copies of L’epopée, Flesh, Turn It Up, Bricks or Deviation. Files stay in this browser.</small>
-        <input id="songs" aria-label="Select local soundtrack files" type="file" accept="audio/*" multiple />
-        <small id="songsStatus" role="status">Original score</small>
+        <small
+          >Select files named after the tracks in Credits. You can also use
+          L’epopée, Flesh, Turn It Up, Bricks or Deviation. Files stay in this
+          browser.</small
+        >
+        <label id="localPackOption" class="option" hidden
+          ><input type="checkbox" id="localPack" /> Use local space battle
+          soundtrack</label
+        >
+        <input
+          id="songs"
+          aria-label="Select local soundtrack files"
+          type="file"
+          accept="audio/*"
+          multiple
+        />
+        <small id="songsStatus" role="status">No imported files</small>
         <button id="clearSongs" hidden>Restore original score</button>
       </details>
+      <button id="pauseCredits" aria-haspopup="dialog" disabled>
+        Credits &amp; attribution
+      </button>
+    </dialog>
+    <dialog id="credits" aria-labelledby="creditsTitle">
+      <div class="creditsHead">
+        <div>
+          <div class="eyebrow">Echofall</div>
+          <h2 id="creditsTitle">Credits &amp; attribution</h2>
+        </div>
+        <button id="closeCredits" autofocus>Back</button>
+      </div>
+      <h3>Orbital Arcade</h3>
+      <p>
+        Game, ship designs, opening film and original score · Echofall<br />3D
+        rendering · Three.js &nbsp; / &nbsp; Models and animation · Blender<br />Type
+        · Oxanium by Severin Meyer and Barlow Condensed by Jeremy Tribby
+      </p>
+      <h3>Local soundtrack</h3>
+      <p id="scoreCreditState"></p>
+      <div id="creditTracks"></div>
+      <details id="bossMusic">
+        <summary>Boss music · Chapter credits</summary>
+        <div id="creditBosses"></div>
+      </details>
+      <p>
+        Recordings belong to their respective rights holders. Source links open
+        the original uploads. The opening film retains its original score.
+      </p>
     </dialog>
     <script type="module" src="/main.js"></script>
   </body>

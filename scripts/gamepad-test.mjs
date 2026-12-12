@@ -9,7 +9,7 @@ try {
     (e) => console.error(e.message) || errors.push(e.message),
   )
   await page.addInitScript(() => {
-    localStorage.setItem('echo-intro-port-mercy', 'seen')
+    localStorage.setItem('echo-intro-port-mercy-14', 'seen')
     window.device = {
       index: 1,
       connected: true,
@@ -17,8 +17,9 @@ try {
       axes: [0.08, 0, 0, 0],
       buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
     }
+    window.spare = { ...structuredClone(window.device), index: 0 }
     Object.defineProperty(navigator, 'getGamepads', {
-      value: () => [null, window.device],
+      value: () => [window.spare, window.device],
     })
   })
   await page.route('**/main.js*', async (route) => {
@@ -51,6 +52,19 @@ try {
     timeout: 5000,
   })
   assert.equal(await focus(), 'play')
+  await press(12)
+  await press(12)
+  await press(12)
+  assert.equal(await focus(), 'replay')
+  await press(0)
+  await page.waitForSelector('#cinematic')
+  await press(1)
+  await page.waitForSelector('#title')
+  assert.equal(await focus(), 'replay')
+  await press(13)
+  await press(13)
+  await press(13)
+  assert.equal(await focus(), 'play')
   await press(13)
   assert.equal(await focus(), 'daily')
   await press(12)
@@ -67,11 +81,47 @@ try {
       testFlight.yaw < -0.025 &&
       testFlight.boost > 32,
   )
+  await input([7])
+  await page.keyboard.press('k')
+  const shots = await page.evaluate(() => testFlight.shots)
+  await page.waitForFunction((before) => testFlight.shots > before, shots, {
+    timeout: 1800,
+  })
   await input([6, 4])
   await page.waitForFunction(() => testFlight.charge < 1 && testFlight.roll < 0)
   await input()
   await press(9)
   assert.equal(await focus(), 'resume')
+  await press(13)
+  assert.equal(await focus(), 'return')
+  await press(13)
+  assert.equal(
+    await page.evaluate(() => document.activeElement.tagName),
+    'SUMMARY',
+  )
+  await press(13)
+  assert.equal(
+    await page.evaluate(() => document.activeElement.parentElement.id),
+    'musicFiles',
+  )
+  await press(13)
+  assert.equal(await focus(), 'pauseCredits')
+  await press(13)
+  assert.equal(await focus(), 'quality')
+  await press(12)
+  await press(12)
+  await press(12)
+  await press(12)
+  await press(12)
+  assert.equal(await focus(), 'resume')
+  await press(12)
+  assert.equal(await focus(), 'effects')
+  await press(14)
+  assert.equal(await page.inputValue('#effects'), '95')
+  await press(12)
+  assert.equal(await focus(), 'music')
+  await press(14)
+  assert.equal(await page.inputValue('#music'), '95')
   await press(12)
   assert.equal(await focus(), 'volume')
   await press(15)
@@ -98,7 +148,11 @@ try {
   )
   await press(0)
   await page.waitForSelector('#countdown')
-  await page.evaluate(() => (window.device = null))
+  await page.keyboard.press('k')
+  await page.evaluate(() => {
+    window.spare = null
+    window.device = null
+  })
   await page.waitForSelector('dialog[open]')
   assert.equal(await page.locator('body.gamepad').count(), 0)
   assert.deepEqual(errors, [])
