@@ -1,5 +1,26 @@
+import { artifact } from './artifact.mjs'
+import { devOrigin } from './test-origin.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
+const fingerprint = createHash('sha256')
+for (const file of readdirSync('.')
+  .filter((name) => /\.(js|html|css)$/.test(name))
+  .sort()) {
+  fingerprint.update(file).update(readFileSync(file))
+}
+const retryLimit = Number(process.env.CHECKPOINT_RETRIES || 0)
+assert.ok(Number.isSafeInteger(retryLimit) && retryLimit >= 0)
+console.log('Campaign configuration', {
+  retryLimit,
+  runtimeSourceSHA256: fingerprint.digest('hex'),
+  origin: process.env.URL || devOrigin,
+  seed: Number(process.env.SEED || 131),
+  primary: process.env.PRIMARY || 'Pulse drive',
+  secondary: process.env.SECONDARY || 'Repair nanites',
+  mode: process.env.URL ? 'real time' : 'accelerated 30 Hz',
+})
 const browser = await chromium.launch({
   channel: 'chrome',
   args: ['--enable-unsafe-swiftshader'],
@@ -21,6 +42,10 @@ try {
       await route.fulfill({
         response,
         body: js
+          .replace(
+            'function launch(retry = false) {',
+            'function launch(retry = false) { t = 0;',
+          )
           .replace(
             'seededRandom(w) : Math.random',
             'seededRandom(w) : window.scenarioRoll',
@@ -55,30 +80,41 @@ try {
     )
     await p.route('**/combat.js*', async (route) => {
       const response = await route.fetch()
+      const source = await response.text()
+      const anchor = 'if (obstruction && !target) {'
+      assert.ok(source.includes(anchor), 'Missing bolt obstruction probe')
       await route.fulfill({
         response,
-        body: (await response.text())
-          .replace(
-            'seededRandom(wave) : Math.random',
-            'seededRandom(wave) : window.scenarioRoll',
-          )
-          .replace(
-            'seededRandom(wave + 31) : Math.random',
-            'seededRandom(wave + 31) : window.scenarioRoll',
-          ),
+        body:
+          'window.blockedShots = Array.from({length:6},()=>({player:0,enemy:0}));\n' +
+          source
+            .replace(
+              anchor,
+              anchor + "window.blockedShots[zone][b.ally?'player':'enemy']++;",
+            )
+            .replace(
+              'seededRandom(wave) : Math.random',
+              'seededRandom(wave) : window.scenarioRoll',
+            )
+            .replace(
+              'seededRandom(wave + 31) : Math.random',
+              'seededRandom(wave + 31) : window.scenarioRoll',
+            ),
       })
     })
   }
-  await p.goto(process.env.URL || 'http://127.0.0.1:5173/')
+  await p.goto(process.env.URL || devOrigin)
   await p.waitForSelector('#play:enabled')
-  await p.screenshot({ path: '/tmp/title6.jpg' })
+  await p.screenshot({ path: artifact('title6.jpg') })
   await p.exposeFunction('logStage', console.log)
   const result = await p.evaluate(
-    async ([passive, realtime, primary, secondary]) => {
+    async ([passive, realtime, primary, secondary, retryLimit]) => {
       const seen = new Set(),
         powerups = new Set(),
         phases = new Set()
-      const counts = []
+      const counts = [],
+        losses = []
+      let retrying = false
       let last = '',
         rolls = 0,
         refits = 0,
@@ -107,19 +143,19 @@ try {
           )
           const signal = $('warning').textContent
           const danger = !$('danger').hidden
+          const evade =
+            danger && (!signal || /BANK NOW|BREAK AWAY/.test(signal))
           const gate = $('target').classList.contains('gate')
           const hint = $('remaining').textContent
           const range = Number($('range').textContent.match(/(\d+) M\b/)?.[1])
           press('KeyC', gate && hint.includes('BRAKE') && range < 36)
           press(
             'ShiftLeft',
-            gate
-              ? hint.includes('BOOST')
-              : (danger && !signal) || signal.includes('DIVE ·'),
+            gate ? hint.includes('BOOST') : evade || signal.includes('DIVE ·'),
           )
           const passGate = gate && hint.includes('ROLL') && range < 36
           if (
-            (passGate || signal.includes('ROLL') || (!signal && danger)) &&
+            (passGate || signal.includes('ROLL') || evade) &&
             $('rollMeter').classList.contains('ready')
           ) {
             key(x < 0 ? 'KeyQ' : 'KeyE')
@@ -153,12 +189,17 @@ try {
             choice.click()
           }
           if (mode === 'countdown') {
-            if (!counts.length)
+            if (!counts.length || retrying)
               for (const code of ['KeyR', 'Space'])
                 dispatchEvent(new KeyboardEvent('keydown', { code }))
-            counts.push(
-              parseInt(document.getElementById('remaining').textContent),
+            const count = parseInt(
+              document.getElementById('remaining').textContent,
             )
+            if (retrying) {
+              if (count !== counts.at(-1))
+                throw Error('Retry changed stage count')
+              retrying = false
+            } else counts.push(count)
             window.logStage(
               counts.at(-1),
               document.querySelector('#sector').textContent,
@@ -176,10 +217,19 @@ try {
           key('KeyQ')
           rolls++
         }
-        if (mode === 'end') break
+        if (mode === 'end') {
+          if (stage !== 'SHIP LOST' || passive) break
+          const key = Object.keys(window.flightTicks || {}).at(-1)
+          const ticks = window.flightTicks?.[key] || 0
+          losses.push({ stage: key, elapsedTicks: ticks })
+          if (losses.length > retryLimit) break
+          retrying = true
+          document.getElementById('retry').click()
+        }
       }
       return {
         counts,
+        losses,
         seen: [...seen],
         powerups: [...powerups],
         phases: [...phases],
@@ -187,6 +237,7 @@ try {
         warps,
         rolls,
         flightTicks: window.flightTicks,
+        blockedShots: window.blockedShots,
       }
     },
     [
@@ -194,9 +245,12 @@ try {
       !!process.env.URL,
       process.env.PRIMARY || 'Pulse drive',
       process.env.SECONDARY || 'Repair nanites',
+      retryLimit,
     ],
   )
   console.log(result)
+  if (!process.env.URL)
+    assert.equal(result.blockedShots?.length, 6, 'Cover probe did not run')
   if (result.flightTicks) {
     const ticks = Object.values(result.flightTicks)
     console.log('Simulated flight seconds by region (two waves and boss)')
@@ -224,7 +278,7 @@ try {
     assert.ok(result.seen.includes('VICTORY'))
     assert.deepEqual(
       result.counts,
-      [12, 16, 5, 20, 24, 5, 18, 22, 7, 21, 21, 8, 20, 22, 9, 27, 24, 9],
+      [12, 16, 5, 20, 24, 5, 18, 20, 7, 21, 19, 8, 20, 22, 9, 27, 24, 9],
     )
     assert.equal(result.refits, 17)
     assert.equal(result.warps, 5)

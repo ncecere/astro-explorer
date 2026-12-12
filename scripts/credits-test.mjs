@@ -1,3 +1,5 @@
+import { artifact } from './artifact.mjs'
+import { devOrigin } from './test-origin.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { encounters } from '../score-list.js'
@@ -26,7 +28,7 @@ try {
       return src
     }
   })
-  const url = process.env.URL || 'http://localhost:5173'
+  const url = process.env.URL || devOrigin
   const availability = await (
     await p.request.get(url + '/local-score.json')
   ).json()
@@ -77,7 +79,7 @@ try {
         .evaluate((el) => el.scrollWidth <= el.clientWidth),
     )
     assert.ok((await p.locator('#creditsButton').boundingBox()).x >= 0)
-    await p.screenshot({ path: '/tmp/credits-' + width + '.jpg' })
+    await p.screenshot({ path: artifact('credits-' + width + '.jpg') })
     await p.keyboard.press('Escape')
     assert.equal(
       await p.evaluate(() => document.activeElement.id),

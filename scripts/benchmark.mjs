@@ -1,3 +1,4 @@
+import { artifact } from './artifact.mjs'
 import { chromium } from 'playwright'
 const b = await chromium.launch({
   channel: 'chrome',
@@ -13,7 +14,8 @@ try {
     deviceScaleFactor: Number(process.env.DPR || 1),
   })
   if (boss) {
-    // Start the final encounter without skipping any of its normal rendering.
+    // Extra shield keeps the stationary benchmark pilot alive under escort fire.
+    console.log('Instrumented Helios at 54% hull, pilot shield 500')
     await p.route('**/main.js*', async (route) => {
       const response = await route.fetch()
       await route.fulfill({
@@ -32,7 +34,7 @@ try {
           .replace('points = bank', 'wave=2; points = bank')
           .replace(
             'api.bossHP = bossHealth()',
-            'api.bossHP = bossHealth(); if(zone===5){enemies[0].hp*=0.54;enemies[0].plates=1}',
+            'api.bossHP = bossHealth(); if(zone===5){hp=500;enemies[0].hp*=0.54;enemies[0].plates=1}',
           ),
       })
     })
@@ -116,6 +118,11 @@ try {
       const rows = []
       for (let i = 0; i < 480; i++) {
         const now = await frame()
+        if (
+          document.body.dataset.phase !== 'play' ||
+          document.querySelector('#stage').textContent.includes('SHIP LOST')
+        )
+          throw Error('Combat ended during benchmark at frame ' + i)
         rows.push([now - prev, ...window.read()])
         prev = now
       }
@@ -125,12 +132,14 @@ try {
           name,
           p50: Math.round(vals[240] * 10) / 10,
           p95: Math.round(vals[456] * 10) / 10,
+          p99: Math.round(vals[475] * 10) / 10,
+          max: Math.round(vals.at(-1) * 10) / 10,
         }
       })
     }),
   )
   await p.screenshot({
-    path: boss ? '/tmp/boss-perf.jpg' : '/tmp/early-perf.jpg',
+    path: boss ? artifact('boss-perf.jpg') : artifact('early-perf.jpg'),
   })
 } finally {
   await b.close()

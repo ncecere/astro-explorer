@@ -126,6 +126,10 @@ const dialog = document.querySelector('dialog'),
 const sensitivity = $('sensitivity')
 sensitivity.value = localStorage.getItem('echo-sensitivity') || '100'
 sensitivity.oninput = () => {
+  const fraction =
+    (sensitivity.valueAsNumber - sensitivity.min) /
+    (sensitivity.max - sensitivity.min)
+  sensitivity.style.setProperty('--val', 100 * fraction + '%')
   $('sensitivityValue').textContent = sensitivity.value + '%'
   localStorage.setItem('echo-sensitivity', sensitivity.value)
 }
@@ -166,6 +170,13 @@ let phase = 'title',
 const flight = new V(),
   mouseDelta = new T.Vector2(),
   tunnelFrame = tunnel(scene)
+// On compact HUDs the warning temporarily owns the notice area. Keep the
+// latest message available until it has had time to be read.
+const sharedNoticeArea = matchMedia('(max-width: 1050px), (max-height: 690px)')
+function tickNotice(dt) {
+  if (sharedNoticeArea.matches && $('warning').textContent) return
+  notice -= dt
+}
 function say(msg, duration = 3) {
   $('message').innerHTML = msg
   $('message').style.opacity = 1
@@ -755,7 +766,8 @@ function marker() {
     $('target').classList.toggle('precise', combat.precise)
     $('target').classList.toggle(
       'beside',
-      Math.abs(x) < 0.35 && Math.abs(y) < 0.38,
+      (innerWidth <= 640 || Math.abs(x) * innerWidth < 340) &&
+        Math.abs(y) < 0.38,
     )
     $('targetHP').style.setProperty(
       '--life',
@@ -763,12 +775,18 @@ function marker() {
     )
     const center = ((1 + x) * innerWidth) / 2
     const side =
-      innerWidth > 570 && $('target').classList.contains('beside')
-        ? (x > 0 ? -1 : 1) * T.MathUtils.clamp(innerWidth * 0.12, 112, 175)
+      innerWidth > 640 && $('target').classList.contains('beside')
+        ? (x >= 0 ? 1 : -1) * T.MathUtils.clamp(innerWidth * 0.14, 158, 185)
         : 0
     const labelOffset =
-      T.MathUtils.clamp(center + side, 125, innerWidth - 125) - center
+      T.MathUtils.clamp(center + side, 145, innerWidth - 145) - center
     $('target').style.setProperty('--label-offset', labelOffset + 'px')
+    // On compact displays place close labels below the flight line,
+    // even when the tracked object itself is just above the crosshair.
+    $('target').style.setProperty(
+      '--flight-line',
+      (-y * innerHeight) / 2 + 'px',
+    )
     $('range').textContent =
       (combat.locked && !target.priority ? '◆ ' : '') +
       target.name.toUpperCase() +
@@ -792,7 +810,7 @@ function marker() {
 }
 function fly(dt) {
   t += dt
-  notice -= dt
+  tickNotice(dt)
   if (phase !== 'play') {
     interlude(dt)
     return

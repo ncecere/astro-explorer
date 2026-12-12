@@ -1,3 +1,4 @@
+import { devOrigin } from './test-origin.mjs'
 import { chromium } from 'playwright'
 import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -16,7 +17,7 @@ try {
     }
   })
   await p.addInitScript(() => localStorage.setItem('echo-pack', 'off'))
-  await p.goto(process.env.URL || 'http://127.0.0.1:5173')
+  await p.goto(process.env.URL || devOrigin)
   await p.click('#help')
   await p.click('#musicFiles summary')
   const names = ['L’epopée', 'Flesh', 'Turn It Up', 'Bricks', 'Deviation']

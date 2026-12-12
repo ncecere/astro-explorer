@@ -25,8 +25,8 @@ Open **http://localhost:8080** on the host or use its network address from anoth
 Download the [release](https://github.com/ncecere/astro-explorer/releases/latest) for Linux AMD64 and ARM64. The same Docker archive contains both architectures. On a recent Docker installation, run the following from the download directory.
 
 ```sh
-docker load -i Echofall-1.5.0.tar
-docker run -d --name echofall --restart unless-stopped -p 8080:8080 echofall:1.5.0
+docker load -i Echofall-1.6.0.tar
+docker run -d --name echofall --restart unless-stopped -p 8080:8080 echofall:1.6.0
 ```
 
 Choose one of these deployment methods. The container serves static files on port 8080 using unprivileged Nginx. It needs no accounts, database, API keys or persistent volumes. To share outside your network, route a dedicated HTTPS hostname through your existing reverse proxy to the container's port 8080. Host the game at the root of that hostname. Friends play independent runs and can compare their best scores with a shared link. Scores and preferences are saved per browser and site address.
@@ -84,7 +84,7 @@ In each region’s second wave, gates appear between enemy formations. Line up t
 | Nightfall | Roll through the violet gate | Phase cloak | Phase cloak |
 | Sunspire | Alternate boost and roll gates | Double score | Overdrive |
 
-Each boss calls in two escort flights. Destroy the Warden’s shield relays before attacking its core. The Cinder Queen reverses her spiral halfway through the fight. Bank or boost away from Leviathan’s projected dive. Weaken both Twins before destroying one, track Eclipse through phase shifts and look for a different volley after each of Helios’s three armor plates breaks.
+Each boss calls in two escort flights. Surviving escorts retreat when the last boss core falls. Destroy the Warden’s shield relays before attacking its core. The Cinder Queen reverses her spiral halfway through the fight. Bank or boost away from Leviathan’s projected dive. Weaken both Twins before destroying one, track Eclipse through phase shifts and destroy the marked solar relays after Helios loses its first and last armor plates. Get ready to roll as soon as the core opens.
 
 Eliminate opponents within four seconds of one another to build a multiplier. Watch for Overdrive, Shield Cell, Phase Cloak, Twin Shot, Time Bend and Double Score. Rolls pull pickups toward your ship faster. Time a roll through a shock ring to recover shield energy.
 
@@ -94,7 +94,17 @@ After a wave, select a module. After a region, select two levels of one module w
 
 Use Node.js 22.12 or newer. Run `npm ci` and `npm run dev`. For the Mac launcher, double-click **Play Echofall.command**. For a static build, run `npm run build` and serve the contents of the generated dist directory.
 
-With Google Chrome installed and the dev server running on port 5173, run `npm test`. The campaign test accelerates simulation between rendered frames and reports flight time by wave and boss. See [the review rubric](REVIEW.md) for the ten current categories. Separate Chrome tests cover both roll directions frame by frame, pitch inversion, audio, pause, daily mode, and the intro. Run `PASSIVE=1 node scripts/check.mjs` to test the old hold-to-win strategy. Run `node scripts/balance.mjs` for ten passive attempts, `RHYTHM=1 node scripts/balance.mjs` to alternate tracking and rolling on a timer, `ZIGZAG=1 node scripts/balance.mjs` to test blind alternating steering, or `DAILY=1 node scripts/balance.mjs` for a manual-aim daily run. Use `npm run benchmark` for the opening battle and `BOSS=1 npm run benchmark` against the dev server for Helios. Set `URL=http://localhost:4173` for production startup measurements.
+With Google Chrome installed, run these checks from the repository root. The test runner starts a temporary loopback server for this checkout and shuts it down afterward. It uses the bundled music and leaves existing dev servers alone.
+
+| Command | Coverage |
+| --- | --- |
+| `npm run verify` | Fast GitHub Actions checks for collisions, combat cover and HUD layout, then a production build and Chrome smoke test of the built files |
+| `npm test -- properties` | 10,000 generated collision cases without a browser. Set `PROPERTY_SEED=42` to vary or reproduce the inputs |
+| `npm test -- hud menus` | Run selected suites in order. A failure prints the command to rerun that suite |
+| `npm test` | All suites, including simulated campaign and film playback |
+| `URL=http://localhost:4173 node scripts/test.mjs` | Smoke test an already running production preview |
+
+For the standalone scripts below, start `npm run dev` on port 5173. The campaign test accelerates simulation between rendered frames and reports flight time by wave and boss. See [the review rubric](REVIEW.md) for the ten current categories. Separate Chrome tests cover both roll directions frame by frame, pitch inversion, audio, pause, daily mode, and the intro. Run `PASSIVE=1 node scripts/check.mjs` to test the old hold-to-win strategy. Run `node scripts/balance.mjs` for ten passive attempts, `RHYTHM=1 node scripts/balance.mjs` to alternate tracking and rolling on a timer, `ZIGZAG=1 node scripts/balance.mjs` to test blind alternating steering, or `DAILY=1 node scripts/balance.mjs` for a manual-aim daily run. Use `npm run benchmark` for the opening battle and `BOSS=1 npm run benchmark` against the dev server for Helios. Set `URL=http://localhost:4173` for production startup measurements.
 
 Rendered models and music are included. To rebuild the models, run Blender in separate background instances with `blender -b -P scripts/ship.py` and `blender -b -P scripts/fleet.py` from the project root. Both scripts reset the scene. After regenerating both sets of raw models, run `node scripts/pack.mjs` once to compress them.
 

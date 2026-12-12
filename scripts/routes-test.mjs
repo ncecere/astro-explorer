@@ -1,3 +1,5 @@
+import { artifact } from './artifact.mjs'
+import { devOrigin } from './test-origin.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
@@ -66,7 +68,7 @@ try {
     )
     await r.fulfill({ response, body })
   })
-  await page.goto('http://127.0.0.1:5173')
+  await page.goto(devOrigin)
   await page.getByText('Fleet offline · Retry').click({ timeout: 5000 })
   await page.waitForSelector('#daily:enabled')
   assert.equal(attempts, 2)
@@ -86,7 +88,7 @@ try {
   await page.waitForSelector('body[data-phase=play]', { state: 'attached' })
   await page.evaluate(() => window.testGate())
   await page.waitForSelector('#target.gate')
-  await page.screenshot({ path: '/tmp/echofall-route-test.jpg' })
+  await page.screenshot({ path: artifact('echofall-route-test.jpg') })
   await page.keyboard.down('r')
   await page.keyboard.down('Shift')
   await page.waitForFunction(

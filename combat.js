@@ -243,6 +243,15 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
   const showPowers = powerDisplay($('buff'), prizes)
   // Draw without replacement. A separate stream keeps loot independent
   // of the number of shots fired by the enemy formation.
+  // Run the pickup fade on flight time so a collision alert or pause
+  // cannot consume the time available to read the confirmation.
+  let prizeTime = 0
+  function tickPrize(dt) {
+    if (!prizeTime) return
+    if (innerHeight <= 560 && !$('proximity').hidden) return
+    prizeTime = Math.max(0, prizeTime - dt)
+    $('prize').style.opacity = Math.min(1, prizeTime / 0.46)
+  }
   let drawLoot
   const bag = []
   function nextDrop() {
@@ -322,10 +331,7 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
               (repair ? ' +' + repair : '') +
               (extra ? ' · +' + extra + ' pts' : '')
             : prizes[d.kind] + ' online'
-        $('prize').animate(
-          [{ opacity: 1 }, { opacity: 1, offset: 0.68 }, { opacity: 0 }],
-          { duration: 1450 },
-        )
+        prizeTime = 1.45
         removeDrop(i)
       }
     }
@@ -364,6 +370,7 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
     over = false,
     combo = 0
   const tmpStrafe = new V(),
+    column = new V(),
     startPos = new V(),
     heading = new V(),
     attitude = new T.Matrix4(),
@@ -448,6 +455,8 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
     $('proximity').hidden = true
     bump = 0
     chosen = null
+    prizeTime = 0
+    $('prize').style.opacity = 0
     for (const id of ['kill', 'prize']) {
       $(id)
         .getAnimations()
@@ -501,8 +510,8 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
           ? 20
           : api.boss
             ? escorts * 2
-            : wave === 1 && zone >= 3
-              ? [21, 22, 24][zone - 3]
+            : wave === 1 && zone >= 2
+              ? [20, 19, 22, 24][zone - 2]
               : 12 + zone * 3 + wave * 4
     if (api.boss) {
       deploy(zone === 3 ? 2 : 1, true)
@@ -511,7 +520,7 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
       // Keep earned links on boss retries and reset them at the next region.
       if (api.links) {
         if (zone === 0) cloak = api.links * 1.5
-        if (zone === 1) rapid += api.links * 2
+        if (zone === 1) rapid += api.links
         if (zone === 2) slow = api.links * 2
         if (zone === 3) split = api.links * 2
         if (zone === 4) cloak = api.links * 1.5
@@ -573,16 +582,16 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
       if (boss) group.userData.crown = group.getObjectByName('blade-crown')
       root.add(group)
       const priority = api.hunt && i === 0
-      const guard = api.boss && !boss && zone === 0 && i === 0
+      const guard = api.boss && !boss && (zone === 0 || zone === 5) && i === 0
       if (guard) {
         const beacon = mesh(group, loop, marker)
         beacon.scale.setScalar(7)
       }
       const max = boss
-        ? Math.round([235, 475, 405, 260, 565, 1150][zone])
+        ? Math.round([235, 435, 405, 260, 565, 1240][zone])
         : classes[kind][2] +
           zone * 2 +
-          (priority ? 20 + zone * 3 : guard ? 14 : 0)
+          (priority ? 20 + zone * 3 : guard ? (zone === 5 ? 72 : 14) : 0)
       const angle = (i / n) * Math.PI * 2 + formation * 1.25
       group.position.set(
         boss
@@ -621,7 +630,9 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
         priority,
         guard,
         name: guard
-          ? 'Shield relay'
+          ? zone === 5
+            ? 'Solar relay'
+            : 'Shield relay'
           : priority
             ? zone === 1
               ? '◆ Courier'
@@ -786,6 +797,9 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
               ? 'SECTOR CLEAR'
               : left + ' ' + (left === 1 ? 'HOSTILE' : 'HOSTILES') + ' LEFT'
     if (wave === 2) {
+      if (enemies.some((e) => e.guard && e.hp > 0))
+        $('remaining').textContent =
+          zone === 5 ? 'BREAK SOLAR RELAY' : 'BREAK SHIELD RELAY'
       const remaining = bossHealth()
       bossBar.hidden = remaining === 0
       bossBar.firstElementChild.style.width =
@@ -885,7 +899,9 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
     fireWait = Math.max(0, fireWait - dt)
     comboTimer = Math.max(0, comboTimer - dt)
     age += dt
-    cool -= dt
+    // Keep the fraction of a frame past readiness for sustained fire.
+    // Discard unused time once ready so idle time cannot bank extra shots.
+    cool = cool > 0 ? cool - dt : 0
     immune -= dt
     rolling = Math.max(0, rolling - dt)
     api.slip =
@@ -958,11 +974,14 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
       } else if (!reserves) reserves = 6
     }
     if (reserves > 0) {
-      if (api.boss) {
+      if (api.boss && zone === 5) {
+        // Tie the two relay flights to broken plates, independent of damage.
+        if (leader && leader.plates <= (reserves === escorts ? 0 : 2)) reinforce()
+      } else if (api.boss) {
         const threshold =
           reserves === escorts
-            ? [0.35, 0.28, 0.4, 0.27, 0.32, 0.24][zone]
-            : [0.72, 0.82, 0.65, 0.55, 0.78, 0.62][zone]
+            ? [0.35, 0.28, 0.4, 0.27, 0.32][zone]
+            : [0.72, 0.82, 0.65, 0.55, 0.78][zone]
         if (bossHealth() <= threshold * api.bossHP) reinforce()
       } else if (
         wave === 1 &&
@@ -1103,9 +1122,7 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
               zone === 2
                 ? 'Dive evaded · +16 shield'
                 : 'Pulse absorbed · +16 shield'
-            $('prize').animate([{ opacity: 1 }, { opacity: 0 }], {
-              duration: 1300,
-            })
+            prizeTime = 1.3
             points += 500
             audio.note(880, 1)
           }
@@ -1122,7 +1139,7 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
       if (age >= nextHazard) {
         hazardTime = zone === 2 ? 1.65 : 1.85
         nextHazard = age + 8
-        audio.signal('warning', 0, zone === 2 ? 1 : 2)
+        audio.signal('warning', 0, zone === 2 ? 8 : 2)
         if (zone === 2) {
           intercept.copy(pos).addScaledVector(travel, hazardTime / dt)
           ice.position
@@ -1165,8 +1182,7 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
         }
       }
     } else if (wave === 0) ice.visible = false
-    const guard = zone === 0 && api.boss && enemies.find((e) => e.guard)
-    if (guard && !warning) $('warning').textContent = 'BREAK THE SHIELD RELAY'
+    const guard = api.boss && enemies.find((e) => e.guard)
     api.priority = guard || enemies.find((e) => e.priority)
     forward.set(0, 0, -1).applyQuaternion(pilot.quaternion)
     let best = -Infinity
@@ -1191,13 +1207,17 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
       ) {
         e.enraged = true
         e.name = 'Fury'
+        // Cancel any pending paired attack when the formation breaks.
+        e.tell = false
+        e.volley = 0
+        e.fire = Math.max(e.fire, 1.15)
         say('Twin severed · Fury unleashed', 1.6)
-        audio.signal('warning')
+        audio.signal('blink', panAt(g.position))
       }
       if (kind === 5 && age >= (e.repair ?? 2.8)) {
         e.repair = age + 2.7
         const ally = enemies.find(
-          (x) => x !== e && !x.boss && !x.priority && x.hp < x.max,
+          (x) => x !== e && !x.boss && !x.priority && !x.guard && x.hp < x.max,
         )
         if (ally) {
           ally.hp = Math.min(ally.max, ally.hp + Math.ceil(ally.max * 0.48))
@@ -1404,26 +1424,31 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
       )
       e.fire -= enemyDt * (rule === 'Hot pursuit' ? 1.3 : 1)
       const special =
-        boss &&
-        [1, 3].includes(zone) &&
-        (e.reverse ? e.volley % 3 === 2 : e.volley % 4 === 3)
-      if (
-        (special || kind === 7) &&
-        e.fire < 0.62 &&
-        !warning &&
-        hazardTime <= 0
-      ) {
+        boss && !e.enraged && [1, 3].includes(zone) && e.volley % 4 === 3
+      const curtain = e.enraged && e.volley % 3 === 0
+      const needsTell = special || curtain || kind === 7
+      if (needsTell && e.fire < 0.62 && !warning && hazardTime <= 0) {
         if (!e.tell) {
           e.tell = true
-          audio.signal('warning', panAt(g.position), 1)
+          e.tellStart = age
+          audio.signal(
+            'warning',
+            panAt(g.position),
+            curtain ? 7 : kind === 7 ? 1 : zone === 1 ? 5 : 6,
+          )
         }
-        $('warning').textContent =
-          kind === 7
+        $('warning').textContent = curtain
+          ? 'FURY · BANK NOW'
+          : kind === 7
             ? 'LANCER · BANK NOW'
             : zone === 1
               ? 'SPIRAL  ·  BREAK AWAY'
               : 'CROSSFIRE  ·  BANK NOW'
       }
+      // A faster fire clock must not shorten the pilot's reaction window.
+      // Restart the tell if a higher-priority alert interrupts it.
+      if (needsTell && (warning || hazardTime > 0)) e.tell = false
+      if (needsTell && (!e.tell || age - e.tellStart < 0.6)) continue
       if (e.fire <= 0) {
         if (kind === 7 && !boss) e.sprint = 0.65
         if (d < 155) audio.signal('launch', panAt(g.position))
@@ -1434,11 +1459,12 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
               5,
               special ? 15 : 6,
               3,
-              special || e.enraged ? 7 : 3,
+              curtain ? 9 : special ? 7 : 3,
               7,
               [e.drop ? 15 : 13, 11, 8, 6][e.plates],
             ][zone]
           : profile[5]
+        if (curtain) column.crossVectors(strafe, rel).normalize()
         for (let j = 0; j < pattern; j++) {
           const a =
             ((j - 1) * Math.PI * 2) / Math.max(1, pattern - 1) +
@@ -1452,7 +1478,10 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
                   : 0.94)
           aim.subVectors(pos, g.position)
           // Straight flight is predictable. Changing speed or banking beats lead shots.
-          if (!j && (boss || kind === 3 || kind === 1 || kind === 7)) {
+          if (curtain) {
+            // A vertical column leaves a lateral escape on either side.
+            aim.addScaledVector(column, (j - 4) * 9)
+          } else if (!j && (boss || kind === 3 || kind === 1 || kind === 7)) {
             const speed = boss
               ? [96, 99, 135, 108, 166, 122][zone]
               : kind === 7
@@ -1465,7 +1494,7 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
               (Math.min(1.9, d / speed) * 0.94) / Math.max(0.001, dt),
             )
           }
-          if (j) {
+          if (j && !curtain) {
             if (
               (boss &&
                 ([0, 2, 3].includes(zone) || (zone === 5 && e.plates === 2))) ||
@@ -1497,8 +1526,9 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
         }
         e.fire = boss
           ? [1.2, 0.88, 1.15, 1.75, 1.47, 1.04][zone] *
-            (e.drop ? 0.81 : 1) *
-            (e.enraged ? 0.66 : 1)
+              (e.drop ? 0.81 : 1) *
+              (e.enraged ? 0.66 : 1) +
+            (curtain ? 0.62 : zone === 1 && special ? 0.48 : 0)
           : (profile[6] + api.random()) * (1 - zone * 0.045)
       }
     }
@@ -1535,7 +1565,7 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
       )
       for (let n = 1; n <= (split ? 2 : 1); n++)
         bolts.at(-n).manual = api.precise
-      cool = interval
+      cool += interval
     }
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i],
@@ -1642,6 +1672,8 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
           const plate = e.group.getObjectByName('plate-' + --e.plates)
           plate.visible = false
           burst(e.group.position, 26)
+          // Begin the core's roll warning before a burst build can finish it.
+          if (!e.plates) surge = 0
           e.name = e.plates ? 'Helios · Armor ' + e.plates : 'Helios · Core'
           say(
             e.plates
@@ -1671,7 +1703,13 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
           audio.note(110, 2, 0.18)
         }
         if (!e.hp) {
-          if (e.guard) say('Relay offline · Warden exposed', 1.5)
+          if (e.guard)
+            say(
+              zone === 5
+                ? 'Relay offline · Helios exposed'
+                : 'Relay offline · Warden exposed',
+              1.5,
+            )
           api.stats.kills++
           if (build[8] && api.stats.kills % 3 === 0) rapid += build[8]
           chain = 4
@@ -1700,6 +1738,12 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
           enemies.splice(enemies.indexOf(e), 1)
           if (api.survival)
             api.survival = Math.max(0.001, 45 - age, api.survival - 1.5)
+          // The encounter ends with its last core. A surviving Twin still
+          // fights on, but distant escorts cannot hold up the next refit.
+          if (e.boss && !enemies.some((enemy) => enemy.boss)) {
+            reserves = 0
+            withdraw()
+          }
           if (e.priority) {
             withdraw()
             points += 1500
@@ -1759,6 +1803,7 @@ export function battle(scene, pilot, craft, audio, say, fleet, rocks) {
       api.focus = route.target
       api.locked = api.precise = false
     } else if (!api.focus?.hp) api.focus = null
+    tickPrize(dt)
     $('kill').style.opacity = Math.min(1, comboTimer * 4)
     $('reticle').classList.toggle('hit', fireWait > 0)
     $('danger').hidden = api.threat === null

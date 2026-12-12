@@ -1,3 +1,5 @@
+import { artifact } from './artifact.mjs'
+import { devOrigin } from './test-origin.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -38,7 +40,7 @@ try {
     await r.fulfill({ response, body })
   })
   await page.addInitScript(() => localStorage.setItem('echo-pack', 'off'))
-  await page.goto('http://127.0.0.1:5173/')
+  await page.goto(devOrigin)
   await page.click('#play')
   await page.keyboard.press('Enter')
   await page.waitForSelector('body[data-phase=play]', { state: 'attached' })
@@ -53,7 +55,7 @@ try {
     })
     assert.deepEqual(await page.evaluate(() => resident()), [regions[z]])
     if (z >= 2)
-      await page.screenshot({ path: '/tmp/echo-region-' + z + '.jpg' })
+      await page.screenshot({ path: artifact('echo-region-' + z + '.jpg') })
   }
   assert.equal(new Set(await page.evaluate(() => window.music)).size, 6)
   assert.deepEqual(errors, [])

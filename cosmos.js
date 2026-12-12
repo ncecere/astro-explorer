@@ -115,6 +115,7 @@ export function cosmos(renderer, scene) {
     const pts = [],
       cols = []
     for (let i = 0; i < [23000, 4200, 450][j]; i++) {
+      // Sky culling varies per load. Keep star brightness off the arena RNG.
       const d = new V().randomDirection().multiplyScalar(8000)
       if (
         d.z < 0 &&
@@ -127,7 +128,7 @@ export function cosmos(renderer, scene) {
       pts.push(...d.toArray())
       cols.push(
         ...new T.Color([0xc7eaff, 0xffdfca, 0xaaaaff, 0xffffff][i % 4])
-          .multiplyScalar(0.25 + random() * 0.75)
+          .multiplyScalar(0.25 + Math.random() * 0.75)
           .toArray(),
       )
     }

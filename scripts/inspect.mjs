@@ -1,3 +1,4 @@
+import { artifact } from './artifact.mjs'
 import { chromium } from 'playwright'
 const b = await chromium.launch({
   channel: 'chrome',
@@ -9,7 +10,7 @@ p.on('console', (m) => console.log(m.text().slice(0, 800)))
 await p.goto('http://127.0.0.1:5173')
 await p.click('#play')
 await p.waitForTimeout(1200)
-await p.screenshot({ path: '/tmp/post.jpg' })
+await p.screenshot({ path: artifact('post.jpg') })
 await p.keyboard.down('r')
 await p.keyboard.down('Space')
 await p.waitForFunction(
@@ -18,5 +19,5 @@ await p.waitForFunction(
   { timeout: 85000 },
 )
 await p.waitForTimeout(1400)
-await p.screenshot({ path: '/tmp/warden.jpg' })
+await p.screenshot({ path: artifact('warden.jpg') })
 await b.close()

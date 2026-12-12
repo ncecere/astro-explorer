@@ -1,3 +1,4 @@
+import { devOrigin } from './test-origin.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
@@ -34,7 +35,7 @@ try {
     )
     await route.fulfill({ response, body })
   })
-  await page.goto('http://127.0.0.1:5173/')
+  await page.goto(devOrigin)
   await page.click('#play')
   const fly = async () => {
     await page.waitForSelector('#countdown')

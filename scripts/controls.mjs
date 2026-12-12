@@ -1,3 +1,4 @@
+import { devOrigin } from './test-origin.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -57,7 +58,7 @@ try {
       )
     await route.fulfill({ response, body })
   })
-  await p.goto('http://127.0.0.1:5173')
+  await p.goto(devOrigin)
   await p.click('#play')
   await p.keyboard.press('Enter')
   await p.waitForSelector('body[data-phase=play]', { state: 'attached' })
@@ -101,6 +102,23 @@ try {
     before,
     { timeout: 2500 },
   )
+  const tracks = await p.evaluate(() => {
+    const input = document.querySelector('#sensitivity')
+    return [25, 200, 100].map((value) => {
+      input.value = value
+      input.dispatchEvent(new Event('input'))
+      const css = getComputedStyle(input)
+      return [
+        css.backgroundImage.includes('linear-gradient'),
+        Math.round(parseFloat(css.getPropertyValue('--val'))),
+      ]
+    })
+  })
+  assert.deepEqual(tracks, [
+    [true, 0],
+    [true, 100],
+    [true, 43],
+  ])
   const [fast, slow, half] = await p.evaluate(async () => {
     const delay = (ms) => new Promise((r) => setTimeout(r, ms))
     await delay(950)

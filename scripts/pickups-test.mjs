@@ -1,3 +1,5 @@
+import { artifact } from './artifact.mjs'
+import { devOrigin } from './test-origin.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const b = await chromium.launch({ channel: 'chrome' })
@@ -33,7 +35,7 @@ try {
     )
     await r.fulfill({ response, body })
   })
-  await p.goto('http://127.0.0.1:5173')
+  await p.goto(devOrigin)
   await p.click('#daily')
   await p.keyboard.press('Enter')
   await p.waitForSelector('body[data-phase=play]', { state: 'attached' })
@@ -45,7 +47,7 @@ try {
   for (let start of [0, 6])
     assert.equal(new Set(data.ids.slice(start, start + 6)).size, 6)
   await p.waitForTimeout(600)
-  await p.screenshot({ path: '/tmp/portrait5.jpg' })
+  await p.screenshot({ path: artifact('portrait5.jpg') })
   await p.keyboard.press('Escape')
   await p.waitForSelector('dialog[open]')
   assert.equal(await p.evaluate(() => document.activeElement.id), 'resume')
@@ -61,7 +63,7 @@ try {
   await p.keyboard.press('Escape')
   await p.click('#powerHelp summary')
   assert.equal(await p.locator('#powerLegend svg:visible').count(), 6)
-  await p.screenshot({ path: '/tmp/legend5.jpg' })
+  await p.screenshot({ path: artifact('legend5.jpg') })
   console.log(
     'Pause focus, resume countdown, Daily hints and six pickup entries passed',
   )

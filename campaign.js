@@ -33,7 +33,7 @@ export const regions = [
   [
     'Sunspire',
     'Helios',
-    'Shatter three armor arcs to expose the core',
+    'Break the solar relays and three armor arcs',
     0xffcf52,
   ],
 ]

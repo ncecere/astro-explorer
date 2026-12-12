@@ -1,3 +1,4 @@
+import { devOrigin } from './test-origin.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -6,7 +7,7 @@ try {
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
   await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy-14', 'seen'))
-  await p.goto(process.env.URL || 'http://127.0.0.1:5173')
+  await p.goto(process.env.URL || devOrigin)
   await p.waitForSelector('#play:enabled')
   assert.equal(
     await p.evaluate(() =>

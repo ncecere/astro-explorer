@@ -1,3 +1,4 @@
+import { devOrigin } from './test-origin.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -32,7 +33,7 @@ try {
       ),
     })
   })
-  await page.goto('http://127.0.0.1:5173')
+  await page.goto(devOrigin)
   const input = async (held = [], axes = [0, 0]) =>
     page.evaluate(
       async ([held, axes]) => {

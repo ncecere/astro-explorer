@@ -1,3 +1,4 @@
+import { devOrigin } from './test-origin.mjs'
 import { strict as assert } from 'node:assert'
 import {
   Group,
@@ -131,7 +132,7 @@ try {
     )
     await r.fulfill({ response: res, body })
   })
-  await p.goto('http://127.0.0.1:5173/')
+  await p.goto(devOrigin)
   await p.waitForSelector('#play:enabled')
   const rows = await p.evaluate(async () => {
     const { solidWorld } = await import('/collisions.js')
@@ -284,7 +285,7 @@ try {
     pass: 'pass',
   })
   for (const rock of [true, false]) {
-    await p.goto('http://127.0.0.1:5173/')
+    await p.goto(devOrigin)
     await p.click('#play')
     await p.keyboard.press('Enter')
     await p.waitForSelector('body[data-phase=play]', { state: 'attached' })

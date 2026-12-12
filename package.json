@@ -1,13 +1,14 @@
 {
   "name": "astro-explorer",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Echofall, a 3D arcade space adventure",
   "scripts": {
-    "test": "node scripts/collisions-test.mjs && node scripts/cover-test.mjs && node scripts/audio-test.mjs && node scripts/playlist-test.mjs && node scripts/credits-test.mjs && node scripts/menus-test.mjs && node scripts/hud-test.mjs && node scripts/pickups-test.mjs && node scripts/controls.mjs && node scripts/routes-test.mjs && node scripts/checkpoints-test.mjs && node scripts/regions-test.mjs && node scripts/gamepad-test.mjs && node scripts/pulse-test.mjs && node scripts/check.mjs && node scripts/test.mjs && node scripts/intro-test.mjs",
+    "test": "node scripts/run-tests.mjs",
     "dev": "vite",
     "build": "vite build",
     "play": "VITE_LAN_HOST=$(ipconfig getifaddr en0) npm run build && vite preview --host 0.0.0.0 --port 4173 --strictPort",
-    "benchmark": "node scripts/benchmark.mjs"
+    "benchmark": "node scripts/benchmark.mjs",
+    "verify": "npm test -- properties collisions cover hud && npm run build && node scripts/bundle-test.mjs"
   },
   "keywords": [],
   "author": "",

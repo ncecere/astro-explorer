@@ -163,10 +163,29 @@ export function soundtrack(button) {
     src.connect(amp).connect(stereo).connect(combatBus)
     src.start()
   }
+  // Reuse the engine noise buffer for brief, spatialized contact sounds.
+  function scrape(stone, pan) {
+    const source = ctx.createBufferSource()
+    source.buffer = air.buffer
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.value = stone ? 1200 : 3200
+    filter.Q.value = stone ? 0.65 : 2.5
+    const env = ctx.createGain(),
+      stereo = ctx.createStereoPanner()
+    stereo.pan.value = pan
+    const now = ctx.currentTime
+    env.gain.setValueAtTime(0, now)
+    env.gain.linearRampToValueAtTime(stone ? 0.11 : 0.08, now + 0.005)
+    env.gain.exponentialRampToValueAtTime(0.0001, now + (stone ? 0.34 : 0.14))
+    source.connect(filter).connect(env).connect(stereo).connect(combatBus)
+    source.start(now, now % 2)
+    source.stop(now + 0.36)
+  }
   // Keep cues short and leave space for threat information during rapid fire.
   let nextLaunch = 0,
     nextApproach = 0,
-    nextWarning = [0, 0, 0, 0, 0],
+    nextWarning = Array(9).fill(0),
     nextHit = 0,
     nextPass = 0
   function signal(event, pan = 0, kind = 0) {
@@ -190,6 +209,7 @@ export function soundtrack(button) {
       ping(710, 0.12, 0.11)
       ping(710, 0.12, 0.11, 0.136)
     } else if (event === 'gravel') {
+      scrape(true, pan)
       for (let i = 0; i < 6; i++)
         ping(
           [92, 167, 74, 211, 125, 63][i],
@@ -199,6 +219,7 @@ export function soundtrack(button) {
           'triangle',
         )
     } else if (event === 'hull') {
+      scrape(false, pan)
       for (const f of [118, 251, 413, 655]) ping(f, 0.62, 0.108)
     } else if (event === 'pass') {
       if (now < nextPass) return
@@ -243,15 +264,34 @@ export function soundtrack(button) {
       bed.setTargetAtTime(1, now + 0.52, 0.14)
       const tones =
         event === 'critical'
-          ? [494, 370, 247]
+          ? [554, 415, 277]
           : [
               [440, 554, 659],
               [880, 587, 880],
               [392, 784, 1175],
               [932, 311, 622],
               [330, 831, 415],
+              [698, 523, 784], // Queen spiral
+              [370, 740, 370], // Twins crossfire
+              [247, 392, 622], // surviving Twin
+              [1175, 880, 587], // icefall
             ][kind]
-      tones.forEach((n, i) => ping(n, 0.21, 0.128, i * 0.137, 'triangle'))
+      // Distinguish hazards by rhythm as well as pitch, even on mono speakers.
+      const [offsets, duration, wave] =
+        event === 'critical'
+          ? [[0, 0.16, 0.32], 0.22, 'triangle']
+          : [
+              [[0, 0.137, 0.274], 0.21, 'triangle'],
+              [[0, 0.075, 0.27], 0.13, 'triangle'],
+              [[0, 0.22, 0.27], 0.2, 'sine'],
+              [[0, 0.09, 0.2], 0.18, 'sine'],
+              [[0, 0.18, 0.25], 0.14, 'triangle'],
+              [[0, 0.16, 0.24], 0.19, 'sine'],
+              [[0, 0.15, 0.21], 0.14, 'sine'],
+              [[0, 0.21, 0.3], 0.2, 'triangle'],
+              [[0, 0.12, 0.18], 0.15, 'triangle'],
+            ][kind]
+      tones.forEach((n, i) => ping(n, duration, 0.128, offsets[i], wave))
     } else if (event === 'plate') {
       ;[523, 784, 1046].forEach((n, i) => ping(n, 0.24, 0.105, i * 0.075))
     } else if (event === 'clear') {
@@ -349,7 +389,12 @@ export function soundtrack(button) {
       })
       mix = ctx.createGain()
       mix.gain.value = paused ? 0 : volume
-      mix.connect(ctx.createDynamicsCompressor()).connect(ctx.destination)
+      const output = ctx.createGain()
+      output.gain.value = 0.8
+      mix
+        .connect(ctx.createDynamicsCompressor())
+        .connect(output)
+        .connect(ctx.destination)
       scoreBus = ctx.createGain()
       scoreBus.connect(musicChannel())
       effects = effectsChannel()

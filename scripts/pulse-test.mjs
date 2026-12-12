@@ -1,3 +1,4 @@
+import { devOrigin } from './test-origin.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -13,7 +14,7 @@ try {
       )
       await route.fulfill({ response, body })
     })
-    await p.goto('http://127.0.0.1:5173')
+    await p.goto(devOrigin)
     await p.click('#play')
     await p.keyboard.press('Enter')
     await p.waitForFunction(

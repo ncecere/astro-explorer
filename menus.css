@@ -1015,3 +1015,63 @@ dialog #return {
   #proximity { top:calc(50% + 58px); }
   #danger { width:100px; height:100px; }
 }
+
+/* Reserve the center for steering and the incoming-fire arc. */
+.arcade #message {
+  background: #071222f7;
+  text-shadow: 0 1px 3px #000;
+}
+@media (max-width: 1050px), (max-height: 690px) {
+  #hud:has(#warning:not(:empty)) #message { visibility: hidden; }
+}
+@media (max-width: 640px) {
+  .arcade #target.beside #range { top: max(52px, calc(60px + var(--flight-line))); }
+  .arcade #target.beside #targetHP { top: max(74px, calc(82px + var(--flight-line))); }
+}
+
+/* Keep the bracket, but give an imminent collision priority over target data. */
+#hud:has(#proximity:not([hidden])) #target :is(#range, #targetHP) {
+  visibility: hidden;
+}
+
+/* Fit the boss meter between the compass and the alert lane. */
+@media (max-width: 1050px) {
+  .arcade #bossbar:not([hidden]) { top: calc(12% + 68px); }
+  .arcade #message { top: calc(12% + 80px); }
+}
+@media (max-height: 740px) {
+  #kill { top: calc(36% + 3px); }
+}
+@media (max-height: 540px) {
+  .arcade #compass { top: 3px; }
+  .arcade #bossbar:not([hidden]) { top: 68px; }
+  .arcade #message { top: 80px; }
+  #kill { left: 12px; top: 37%; transform: translateY(-50%); font-size: 12px; }
+}
+@media (max-width: 1050px), (max-height: 540px) {
+  .arcade #compass { padding: 1px 0 3px; }
+  .arcade #bossbar:not([hidden]) { margin-top: 0; }
+}
+@media (max-height: 360px) {
+  .arcade #message { padding-block: 2px; font-size: 11px; }
+}
+@media (max-width: 460px) and (max-height: 540px) {
+  #kill:not(:empty) {
+    left: 5px;
+    top: 47%;
+    max-width: calc(50% - 64px);
+    padding: 4px;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+/* Keep pickups below the threat arc and give collision alerts priority. */
+@media (max-width: 860px) and (max-height: 760px) {
+  #prize { bottom: 27%; }
+}
+@media (max-height: 560px) {
+  #prize { top: calc(50% + 58px); bottom: auto; }
+  #proximity:not([hidden]) ~ #prize { visibility: hidden; }
+  #keys { bottom: 0; }
+}
