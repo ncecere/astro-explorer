@@ -1,9 +1,15 @@
 import { devOrigin } from './test-origin.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-const b = await chromium.launch({ channel: 'chrome' })
+const b = await chromium.launch({
+  channel: 'chrome',
+  // Hosted Linux runners have no GPU. Use software WebGL for local test pages.
+  args: process.env.GITHUB_ACTIONS
+    ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    : [],
+})
 try {
-  const p = await b.newPage()
+  const p = await b.newPage({ deviceScaleFactor: process.env.GITHUB_ACTIONS ? 0.5 : 1 })
   await p.addInitScript(() => {
     localStorage.setItem('echo-intro-port-mercy-15', 'seen')
     localStorage.setItem('echo-pack', 'off')

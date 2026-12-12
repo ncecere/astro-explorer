@@ -95,9 +95,15 @@ for (const x of [18, -18, 0])
     !!run(world, ring, new V(x, 0, 30), new V(x, 0, -30)).hit,
     x !== 0,
   )
-const b = await chromium.launch({ channel: 'chrome' })
+const b = await chromium.launch({
+  channel: 'chrome',
+  // Hosted Linux runners have no GPU. Use software WebGL for local test pages.
+  args: process.env.GITHUB_ACTIONS
+    ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    : [],
+})
 try {
-  const p = await b.newPage()
+  const p = await b.newPage({ deviceScaleFactor: process.env.GITHUB_ACTIONS ? 0.5 : 1 })
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
   await p.addInitScript(() => {
@@ -291,7 +297,7 @@ try {
     await p.waitForSelector('body[data-phase=play]', { state: 'attached' })
     await p.keyboard.down('Shift')
     await p.evaluate((rock) => testFlight(rock), rock)
-    await p.waitForFunction(() => data()[2] > 0, null, { timeout: 1500 })
+    await p.waitForFunction(() => data()[2] > 0, null, { timeout: process.env.GITHUB_ACTIONS ? 15000 : 1500 })
     await p.keyboard.up('Shift')
     const out = await p.evaluate(() => data())
     console.log(rock, out)

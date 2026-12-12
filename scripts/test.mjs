@@ -7,7 +7,10 @@ const browser = await chromium.launch({
   args: ['--enable-unsafe-swiftshader'],
 })
 try {
-  const p = await browser.newPage({ viewport: { width: 1200, height: 760 } })
+  const p = await browser.newPage({
+    viewport: { width: 1200, height: 760 },
+    deviceScaleFactor: process.env.GITHUB_ACTIONS ? 0.5 : 1,
+  })
   p.on('pageerror', console.error)
   await p.addInitScript(() => localStorage.setItem('echo-intro-port-mercy-15', 'seen'))
   await p.goto(process.env.URL || devOrigin)
